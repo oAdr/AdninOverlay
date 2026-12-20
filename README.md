@@ -27,7 +27,7 @@ Adnin is based on the original **Frenchify v1.6** releases:
 - BedAlert under Experimental features, with team-colored local alerts and optional party-chat output (off by default).
 - Retains Forge support, shared settings, player overlays, Replay, and detection utilities.
 
-The supplied evidence covers offline regression and rendering. This exact v26 build has not been freshly injected into a live game during publication.
+
 
 ## Usage
 
