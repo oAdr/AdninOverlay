@@ -601,10 +601,12 @@ render_unwind:
     db render_rows.p1-render_rows, 0x30
 %include "adnin-denicker.asm"
 %include "adnin-metrics.asm"
+%include "adnin-tab-stats.asm"
 %include "adnin-match.asm"
 %include "adnin-game-state.asm"
 %include "adnin-columns.asm"
 %include "adnin-headers.asm"
+%include "adnin-tab-glass.asm"
 %include "adnin-replay.asm"
 %include "adnin-replay-stats.asm"
 %include "adnin-replay-denick.asm"

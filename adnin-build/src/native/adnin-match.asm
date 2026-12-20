@@ -2,7 +2,7 @@
 ; Its original target (0x8a240 -> 0x91e10) takes no arguments and clears the
 ; native per-match state. Run it first, then notify Java without doing any IO.
 ; Entering an already-running match also counts as a transition; Java owns
-; caching and deduplication, not this notification-only hook.
+; optional-provider caching and deduplication.
 match_started:
     push rbx
 .p1:
@@ -14,6 +14,7 @@ match_started:
 .prolog:
     mov rsi, rbx
     call IMAGE_BASE+NATIVE_MATCH_CLEAR
+    lock inc qword [rel $$-CODE_RVA+TAB_STATS_EPOCH]
     mov rdi, rax
     mov rcx, rsi
     lea rdx, [match_started_name]

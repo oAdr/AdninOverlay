@@ -25,13 +25,14 @@ public final class AdninSharedConfig {
     private static final String DIRECTORY = "Adnin";
     private static final String FILE = "config.properties";
     private static final String[] GUI_FIELDS = new String[]{
+        "bedAlert", "bedAlertPartyOutput", "bedAlertRange", "bedAlertCooldownHalfSeconds",
         "autoWho", "partyDetector", "partyQueueDetector", "bedDisconnectTimer", "holdRdEnabled",
         "holdRdKeyCode", "quickbuyEnabled", "quickbuyDelayMs", "quickbuyBinds", "quickbuyKeys",
-        "quickbuySlots", "quickbuyTurbo", "numberDenicker", "botDenicker", "botDenickerUrl",
+        "quickbuySlots", "quickbuyTurbo", "numberDenicker",
         "quickbuyProfileCopier", "quickbuyProfilePlayer",
         "clientSideSounds", "autoGL", "fastBuy", "coloredHitboxes", "dragonHitboxes", "hitboxThickness",
         "arrowDistance", "tradeIndicator", "tabOverlay", "overlayResourceHeader", "overlayResourceDiamonds",
-        "overlayResourceEmeralds", "overlayResourceLocation", "overlayOpacity", "overlayThemeColor",
+        "overlayResourceEmeralds", "overlayResourceLocation", "overlayOpacity", "overlayThemeColor", "overlayTabScale", "overlayTabBlur",
         "configThemeColor", "configTextColor", "overlayColumnEnabled", "overlayColumnOrder", "anticheat",
         "ac_flagsound", "ac_autoblock", "ac_legitscaff", "ac_scaffold", "ac_scaffoldb", "ac_noslow",
         "api_hypixel", "api_seraph", "api_aurora", "api_urchin", "vegaProxy", "gl_message", "compactBlacklist",
@@ -171,7 +172,8 @@ public final class AdninSharedConfig {
         if (p == null) return;
         applyGui(p);
         if (p.containsKey("chat.output") || p.containsKey("chat.output.players")) AdninFeatures.loadOutputSettings(p);
-        if (p.containsKey("ui.scalePercent")) AdninGui4.loadUiSettings(p);
+        if (p.containsKey("ui.scalePercent") || p.containsKey("ui.glassBlurPercent")
+                || p.containsKey("ui.glassTransparencyPercent") || p.containsKey("ui.configPage")) AdninGui4.loadUiSettings(p);
         if (p.containsKey("ui.language")) AdninLanguage.load(p);
         if (p.containsKey("anticheat.enabled")) AdninAnticheat.loadSettings(p);
     }
@@ -185,8 +187,6 @@ public final class AdninSharedConfig {
         }
         // Legacy keys used by the first Urchin/Bot persistence implementation.
         setIfPresent(p, "urchin.apiKey", "api_urchin");
-        setIfPresent(p, "botDenicker.url", "botDenickerUrl");
-        setIfPresent(p, "botDenicker.enabled", "botDenicker");
         setIfPresent(p, "sounds.clientSide", "clientSideSounds");
         if (p.containsKey("quickbuyBinds")) AdninGui4.setQuickbuyBinds(p.getProperty("quickbuyBinds", ""));
         normalize();
@@ -229,6 +229,9 @@ public final class AdninSharedConfig {
         } catch (Exception ignored) { }
     }
 
+    /** The Config bridge validates the editable key and its value before calling this. */
+    static void applyWebGuiField(String name, String value) { setField(name, value); }
+
     private static int[] parseInts(String raw, int[] previous) {
         String[] values = raw.split(",", -1); int[] result = previous.clone();
         if (values.length != result.length) return result;
@@ -248,8 +251,12 @@ public final class AdninSharedConfig {
     }
 
     private static void normalize() {
+        AdninGui4.bedAlertRange = clamp(AdninGui4.bedAlertRange, 5, 100);
+        AdninGui4.bedAlertCooldownHalfSeconds = clamp(AdninGui4.bedAlertCooldownHalfSeconds, 1, 60);
         AdninGui4.uiScalePercent = AdninGui4.clampUiScale(AdninGui4.uiScalePercent);
-        AdninGui4.overlayOpacity = clamp(AdninGui4.overlayOpacity, 0, 95);
+        AdninGui4.overlayOpacity = clamp(AdninGui4.overlayOpacity, 0, 100);
+        AdninGui4.overlayTabScale = clamp(AdninGui4.overlayTabScale, 65, 135);
+        AdninGui4.overlayTabBlur = clamp(AdninGui4.overlayTabBlur, 0, 100);
         AdninGui4.hitboxThickness = clamp(AdninGui4.hitboxThickness, 1, 10);
         AdninGui4.quickbuyDelayMs = clamp(AdninGui4.quickbuyDelayMs, 0, 400);
         AdninGui4.holdRdKeyCode = clamp(AdninGui4.holdRdKeyCode, 0, 255);
@@ -266,7 +273,6 @@ public final class AdninSharedConfig {
         AdninGui4.api_seraph = AdninGui4.api_seraph.trim();
         AdninGui4.api_aurora = AdninGui4.api_aurora.trim();
         AdninGui4.api_urchin = AdninGui4.api_urchin.trim();
-        AdninGui4.botDenickerUrl = AdninGui4.botDenickerUrl.trim();
         AdninGui4.quickbuyProfilePlayer = AdninGui4.quickbuyProfilePlayer == null ? ""
             : AdninGui4.quickbuyProfilePlayer.trim();
         if (AdninGui4.quickbuyProfilePlayer.length() > 16)

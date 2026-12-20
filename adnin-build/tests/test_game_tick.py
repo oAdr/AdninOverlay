@@ -7,6 +7,7 @@ import argparse
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,16 @@ public final class Minecraft {
 }''',
     'net/minecraft/client/multiplayer/WorldClient.java': 'package net.minecraft.client.multiplayer; public final class WorldClient { }',
     'net/minecraft/client/gui/GuiScreen.java': 'package net.minecraft.client.gui; public class GuiScreen { }',
+    'net/minecraft/client/gui/ScaledResolution.java': 'package net.minecraft.client.gui; public class ScaledResolution { }',
+    'net/minecraft/entity/Entity.java': 'package net.minecraft.entity; public class Entity { }',
+    'net/minecraft/client/renderer/culling/ICamera.java': 'package net.minecraft.client.renderer.culling; public interface ICamera { }',
+    'net/minecraft/client/renderer/RenderGlobal.java': '''package net.minecraft.client.renderer;
+public class RenderGlobal {
+    public int renders;
+    public RenderGlobal(net.minecraft.client.Minecraft mc) { }
+    public void renderEntities(net.minecraft.entity.Entity entity, net.minecraft.client.renderer.culling.ICamera camera,
+        float partialTicks) { renders++; }
+}''',
     'com/google/common/util/concurrent/ListenableFuture.java': 'package com.google.common.util.concurrent; public interface ListenableFuture<T> { }',
     'AdninUi.java': '''public final class AdninUi {
         public static int releases, disposals;
@@ -60,7 +71,15 @@ public final class Minecraft {
     }''',
     'AdninPacketLog.java': '''public final class AdninPacketLog {
         public static int stops;
-        public static void shutdown() { stops++; }
+        public static boolean ready, unresolved;
+        public static void shutdown() {
+            stops++;
+            if (unresolved) throw new NoClassDefFoundError("optional fixture dependency");
+        }
+        public static boolean isQuiescent() {
+            if (unresolved) throw new NoClassDefFoundError("optional fixture dependency");
+            return ready;
+        }
     }''',
     'AdninPartyQueueQuery.java': '''public final class AdninPartyQueueQuery {
         public static int stops;
@@ -107,7 +126,11 @@ public final class Display {
         return active;
     }
 }''',
-    'AdninGui4.java': 'public final class AdninGui4 { public static boolean clientSideSounds, sessionStats; }',
+    'AdninGui4.java': 'public final class AdninGui4 { public static boolean clientSideSounds, sessionStats, bedAlert; }',
+    'AdninBedAlertHost.java': '''final class AdninBedAlertHost {
+        static void tick(net.minecraft.client.Minecraft mc) {}
+        static void stop() {}
+    }''',
     'AdninReplay.java': '''public final class AdninReplay {
     public static int ticks, clears;
     public static boolean replay;
@@ -370,6 +393,67 @@ public final class AdninInputStopPublicationTest {
         System.out.println("AdninInputStopPublicationTest: 103 checks passed; concurrent request publication after stop");
     }
 }''',
+    'AdninConfigUnloadRequestTest.java': '''import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.opengl.Display;
+
+public final class AdninConfigUnloadRequestTest {
+    private static int checks;
+
+    private static void check(boolean condition, String message) {
+        checks++;
+        if (!condition) throw new AssertionError(message);
+    }
+
+    public static void main(String[] args) {
+        boolean noObserver = args.length != 0 && "missing-packet".equals(args[0]);
+        boolean unresolved = args.length != 0 && "unresolved-packet".equals(args[0]);
+        if (!noObserver) AdninPacketLog.unresolved = unresolved;
+        Minecraft oldClient = new Minecraft();
+        Minecraft mc = new Minecraft();
+        check(!AdninGameModules.requestUnload(null) && !AdninGameModules.requestUnload(oldClient),
+            "Absent and stale Minecraft instances cannot request load out");
+        mc.clientThread = false;
+        check(!AdninGameModules.requestUnload(mc), "A foreign thread cannot request load out");
+        mc.clientThread = true;
+        mc.currentScreen = new GuiScreen();
+        mc.inGameHasFocus = false;
+        Display.active = false;
+        check(AdninGameModules.requestUnload(mc), "Explicit Config actions can request load out while a screen owns focus");
+        check(AdninGameModules.requestUnload(mc), "Repeated requests share the next client tick");
+        check(AdninFeatures.stops == 0 && !AdninGameModules.isHotkeyUnloadRequested(),
+            "The native worker cannot see a request while Config is still closing");
+        AdninFeatures.whileStopping = new Runnable() {
+            public void run() {
+                check(!AdninGameModules.isHotkeyUnloadRequested(), "The native worker waits for Java teardown");
+            }
+        };
+        mc.currentScreen = null;
+        AdninGameModules.tick(mc);
+        check(AdninFeatures.stops == 1 && (noObserver || AdninPacketLog.stops == 1) && AdninUi.disposals == 1,
+            "The next client tick stops features, retires callbacks and disposes GL resources");
+        check(AdninGameModules.isStopped() && AdninGameModules.isHotkeyUnloadRequested(),
+            "Completed cleanup marks the overlay inactive and authorizes input detachment only");
+        check(AdninGameModules.isPacketObserverQuiescent() == noObserver,
+            "Absent observers need no wait and present observers must acknowledge quiescence");
+        if (!noObserver && !unresolved) {
+            AdninPacketLog.ready = true;
+            check(AdninGameModules.isPacketObserverQuiescent(), "A loaded observer acknowledges only after draining");
+        }
+        AdninRenderGlobal render = new AdninRenderGlobal(mc);
+        render.renderEntities(null, null, 0.5f);
+        check(render.renders == 1,
+            "The original world render runs without entering the unregistered native overlay callback");
+        new AdninHitboxInstaller().run();
+        new AdninSessionHudInstaller().run();
+        check(!AdninGameModules.requestUnload(mc), "A stopped runtime rejects new requests");
+        AdninGameModules.tick(mc);
+        check(AdninFeatures.stops == 1 && AdninGameModules.isHotkeyUnloadRequested(),
+            "Repeated ticks retain the acknowledgement without stopping twice");
+        System.out.println("AdninConfigUnloadRequestTest: " + checks + " checks passed; observer "
+            + (noObserver ? "absent" : unresolved ? "unresolved" : "loaded"));
+    }
+}''',
     'AdninHudLifecycleTest.java': '''import java.lang.reflect.Modifier;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -502,6 +586,7 @@ STOP_FIXTURES = {
         public static int stops;
         public static boolean requested;
         public static boolean isHotkeyUnloadRequested() { return requested; }
+        public static boolean isPacketObserverQuiescent() { return AdninPacketLog.isQuiescent(); }
         public static void stop() { stops++; }
     }''',
     'AdninPacketLog.java': '''public final class AdninPacketLog {
@@ -520,12 +605,12 @@ STOP_FIXTURES = {
                 throw new AssertionError("An already quiescent observer does not authorize a background End key");
             AdninGameModules.requested = true; AdninPacketLog.ready = false;
             if (AdninGui4.nativeStopGameModules() != 0)
-                throw new AssertionError("An active packet observation must defer native unload");
+                throw new AssertionError("An active packet observation must defer input detachment");
             if (AdninGui4.nativeStopGameModules() != 0)
-                throw new AssertionError("A repeated busy check must still defer unload");
+                throw new AssertionError("A repeated busy check must still defer input detachment");
             AdninPacketLog.ready = true;
             if (AdninGui4.nativeStopGameModules() != 1)
-                throw new AssertionError("A drained observer must acknowledge native unload");
+                throw new AssertionError("A drained observer must acknowledge input detachment");
             if (AdninGameModules.stops != 3)
                 throw new AssertionError("Every acknowledgement must pass the stop barrier");
             System.out.println("AdninLunarStopAcknowledgementTest: 6 checks passed; production JNI-facing Java entrypoint");
@@ -556,13 +641,23 @@ def main():
             sources.append(path)
         output = work / 'classes'
         common.compile_sources(common.find_java(args.jdk, 'javac'), sources, str(classes), output, work / 'args.txt')
-        for test in ('AdninInputLifecycleTest', 'AdninInputStopPublicationTest', 'AdninGameTickTest', 'AdninHudLifecycleTest'):
+        missing = work / 'packet-absent'
+        shutil.copytree(output, missing, ignore=shutil.ignore_patterns('AdninPacketLog.class'))
+        for name in ('AdninGameModules', 'AdninRenderGlobal', 'AdninHitboxInstaller', 'AdninSessionHudInstaller'):
+            for item in classes.glob(name + '*.class'):
+                shutil.copy2(item, missing)
+        classpath = str(output) + os.pathsep + str(classes)
+        cases = [(classpath, test) for test in ('AdninInputLifecycleTest', 'AdninInputStopPublicationTest',
+                'AdninConfigUnloadRequestTest', 'AdninGameTickTest', 'AdninHudLifecycleTest')]
+        cases.extend(((classpath, 'AdninConfigUnloadRequestTest', 'unresolved-packet'),
+                      (str(missing), 'AdninConfigUnloadRequestTest', 'missing-packet')))
+        for case in cases:
             result = subprocess.run([str(java), '-Xverify:all', '-Dfile.encoding=UTF-8',
-                                     '-cp', str(output) + os.pathsep + str(classes), test],
+                                     '-cp', *case],
                                     capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30)
             print((result.stdout + result.stderr).strip())
             if result.returncode:
-                raise RuntimeError('Offline production tick/lifecycle regression failed: ' + test)
+                raise RuntimeError('Offline production tick/lifecycle regression failed: ' + ' '.join(case[1:]))
         # Load the actual Gui4 entrypoint with only the two stop collaborators
         # replaced. This checks the JNI-facing return contract without a DLL,
         # a game process, settings IO or a native method invocation.

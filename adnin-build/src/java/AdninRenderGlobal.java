@@ -20,7 +20,7 @@ extends RenderGlobal {
 
     public void renderEntities(Entity entity, ICamera iCamera, float f) {
         super.renderEntities(entity, iCamera, f);
-        AdninRenderGlobal.nativeAfterRenderEntities();
+        if (!AdninGameModules.isStopped()) AdninRenderGlobal.nativeAfterRenderEntities();
     }
 
     private static native void nativeAfterRenderEntities();

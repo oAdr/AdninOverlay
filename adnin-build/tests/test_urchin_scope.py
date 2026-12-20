@@ -15,8 +15,8 @@ FIXTURES={k:v for k,v in adapter.FIXTURES.items()
 FIXTURES.update({
  'net/minecraft/client/gui/GuiScreen.java':'package net.minecraft.client.gui; public class GuiScreen {}',
  'AdninGui4.java':'''public class AdninGui4 extends net.minecraft.client.gui.GuiScreen {
-  public static String api_urchin="fixture-key", api_hypixel="", botDenickerUrl="";
-  public static boolean botDenicker, chatOutput, chatOutputDenick, chatOutputTags, chatOutputAnticheat;
+  public static String api_urchin="fixture-key", api_hypixel="";
+  public static boolean chatOutput, chatOutputDenick, chatOutputTags, chatOutputAnticheat;
   public static boolean chatOutputTagsSelf=true, chatOutputTagsTeammates=true;
  }''',
  'AdninGameModules.java':'public final class AdninGameModules { public static void tick(net.minecraft.client.Minecraft mc){} }',
@@ -71,7 +71,7 @@ public final class AdninUrchinScopeTest {
   UUID local=UUID.fromString("12345678-1234-4234-8234-123456789abc");
   mc.thePlayer=new EntityPlayerSP(local,new GameProfile(local,"LocalFixture"),"LocalFixture");
   field("initialized").setBoolean(null,true);field("keySnapshot").set(null,"fixture-key");field("world").set(null,mc.theWorld);
-  field("generation").setInt(null,17);field("botGeneration").setInt(null,22);
+  field("generation").setInt(null,17);
   field("currentMatch").setLong(null,100);starts().set(100);
   field("nativeGameActive").setBoolean(null,false);field("nextScan").setLong(null,0);
   field("waitingUrchin").set(null,null);
@@ -132,7 +132,7 @@ public final class AdninUrchinScopeTest {
   check(results().size()==1&&cache().complete(200,"Inflight",Collections.singletonList("sniper"),true,1001),"An actual in-flight identity can still complete and populate the session cache");
   check(cache().visibleTags().get("inflight").equals(Collections.singletonList("sniper")),"The old in-flight owner's completion populates the currently active match's matching identity");
   check(cache().beginMatch(202,Collections.singletonMap("Inflight","Inflight"),1002).isEmpty(),"The next match reuses that successful in-flight content without querying again");
-  check(claim(new String[]{"22","bot","Nick","Nick","fixture-key",""}),"Urchin-only admission change preserves the existing Bot query policy");
+  check(!claim(new String[]{"17","bot","Nick","Nick","fixture-key",""}),"Retired request kind cannot enter the Urchin worker");
   AdninFeatures.setGameActive(true);field("currentMatch").setLong(null,201);starts().set(201);
   check(!claim(inflight),"An unstarted previous-match request cannot start merely because another match became active");
   String[] current=job("Waiting",201);requests().add(current);method("pollRequest").invoke(null);
@@ -190,23 +190,10 @@ public final class AdninUrchinScopeTest {
   check(AdninFeatures.shouldIgnorePlayer("GrayNick")&&AdninFeatures.shouldIgnorePlayerId(id)&&AdninFeatures.shouldIgnorePlayerEntityId(991),
       "Pure native/Netty guards and a repeated sub-250ms preflight do not inspect the world roster");
   mc.theWorld.rejectRosterReads=false;
-  AdninGui4.botDenicker=true;AdninGui4.chatOutputDenick=true;AdninGui4.chatOutputTags=true;
+  AdninGui4.chatOutputDenick=true;AdninGui4.chatOutputTags=true;
   AdninGui4.chatOutput=true;AdninGui4.chatOutputAnticheat=true;
-  field("urlSnapshot").set(null,"https://fixture.invalid/?q=<>");
   method("scanPlayers",Minecraft.class,long.class).invoke(null,mc,System.currentTimeMillis());
   check(((Set<String>)field("present").get(null)).contains("graynick"),"A gray respawn remains in the same-name display roster");
-  check(AdninFeatures.getBotProfile("GrayNick").isEmpty(),"Unknown gray Bot identity remains unresolved");
-  AdninFeatures.lookupNick("GrayNick",System.currentTimeMillis());
-  check(requests().isEmpty()&&((BlockingQueue<?>)field("nickHints").get(null)).isEmpty(),"Gray Bot sources create no HTTP job or native hint");
-  check(!claim(new String[]{"22","bot","GrayNick","GrayNick","fixture-key",""}),"A formerly queued Bot job cannot begin while its subject is gray");
-  String[] bot={"22","bot","GrayNick","","GrayNick","","RealOwner","12345678-1234-4234-8234-123456789abc","\u0001https://fixture.invalid/?q=<>"};
-  method("applyBotResult",String[].class,long.class,Minecraft.class).invoke(null,bot,System.currentTimeMillis(),mc);
-  check(AdninFeatures.getBotProfile("GrayNick").isEmpty()&&((Map<?,?>)field("botProfiles").get(null)).containsKey("graynick"),
-      "An in-flight success is cached while gray display retains the prior unknown identity");
-  check(((Set<?>)field("announced").get(null)).isEmpty()&&AdninFeatures.pollPartyCommand(System.currentTimeMillis())==null,
-      "A late gray success cannot announce locally or to Party");
-  field("ignoredAt").setLong(null,Long.MIN_VALUE);AdninFeatures.refreshIgnoredPlayers(mc);
-  check(AdninFeatures.shouldIgnorePlayer("RealOwner"),"Cached Bot owner alias shares its gray source's notification filter");
   for(int category=0;category<4;category++){
    String message=category==1?"[Urchin] GrayNick: sniper":"GrayNick -> result";
    AdninFeatures.enqueueParty(category,message,1000);
@@ -221,7 +208,6 @@ public final class AdninUrchinScopeTest {
   cache().complete(99,"GrayNick",Collections.singletonList("sniper"),true,cacheNow);
   method("beginUrchinMatch",Minecraft.class,long.class).invoke(null,mc,System.currentTimeMillis());
   check(requests().isEmpty()&&staged().isEmpty(),"Frozen game-start roster schedules no new Urchin request for gray players");
-  // Bot resolution changes the query identity; use its current UUID for a fresh success fixture.
   cache().beginMatch(101,Collections.singletonMap("GrayNick","OwnedLookup"),cacheNow);
   cache().complete(101,"OwnedLookup",Collections.singletonList("sniper"),true,cacheNow);
   method("applyUrchinContent").invoke(null);
@@ -231,7 +217,6 @@ public final class AdninUrchinScopeTest {
   info.team.prefix="\u00a7c";field("ignoredAt").setLong(null,Long.MIN_VALUE);AdninFeatures.refreshIgnoredPlayers(mc);
   check(!AdninFeatures.shouldIgnorePlayer("GrayNick")&&!AdninFeatures.shouldIgnorePlayerId(id)&&!AdninFeatures.shouldIgnorePlayerEntityId(991),
       "Restored team color retires all three current gray exclusions together");
-  check(AdninFeatures.getBotProfile("GrayNick").startsWith("RealOwner|"),"Restored color reuses the same cached Bot identity");
   method("applyUrchinContent").invoke(null);
   check(((Map<?,?>)field("tags").get(null)).containsKey("graynick")&&((Map<?,?>)field("tagLabels").get(null)).containsKey("graynick"),
       "Color restoration makes completed Urchin contents and labels visible");
@@ -241,11 +226,10 @@ public final class AdninUrchinScopeTest {
   check(AdninFeatures.pollPartyCommand(3000,12)!=null,"The first permitted data fragment retains its original subject metadata");
   info.team.prefix="\u00a77";field("ignoredAt").setLong(null,Long.MIN_VALUE);AdninFeatures.refreshIgnoredPlayers(mc);
   check(AdninFeatures.pollPartyCommand(3001)==null,"A queued data remainder is rechecked when its subject turns gray before delivery");
-  check(((Map<?,?>)field("tags").get(null)).containsKey("graynick")&&AdninFeatures.getBotProfile("GrayNick").startsWith("RealOwner|"),
-      "Delivery suppression never erases prior data or Denick identity");
+  check(((Map<?,?>)field("tags").get(null)).containsKey("graynick"),"Suppression preserves prior Urchin content");
   info.team.prefix="\u00a78";field("ignoredAt").setLong(null,Long.MIN_VALUE);AdninFeatures.refreshIgnoredPlayers(mc);
   check(!AdninFeatures.shouldIgnorePlayer("GrayNick"),"Dark gray is distinct from the excluded light-gray color");
-  AdninGui4.botDenicker=false;AdninGui4.chatOutputDenick=false;AdninGui4.chatOutputTags=false;AdninGui4.chatOutput=false;AdninGui4.chatOutputAnticheat=false;
+  AdninGui4.chatOutputDenick=false;AdninGui4.chatOutputTags=false;AdninGui4.chatOutput=false;AdninGui4.chatOutputAnticheat=false;
   AdninFeatures.clearPartyQueue();
  }
  public static void main(String[] args)throws Exception{

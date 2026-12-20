@@ -19,6 +19,7 @@ namespace {
 constexpr wchar_t worker_flag[] = L"--adnin-crash-watch";
 constexpr std::size_t max_roots = 8, max_path = 2048, max_input = 131072, max_output = 65536;
 constexpr std::uint64_t second = 10000000;
+constexpr DWORD badlion_manual_exit_code = 0x1337;
 struct Handle {
   HANDLE value = nullptr;
   explicit Handle(HANDLE h = nullptr) : value(h) { }
@@ -160,6 +161,23 @@ std::string timestamp(std::uint64_t ticks) {
        << ':' << std::setw(2) << utc.wSecond << '.' << std::setw(3) << utc.wMilliseconds << 'Z';
   return text.str();
 }
+std::uint64_t elapsed_ms(std::uint64_t start, std::uint64_t end) {
+  return end >= start ? (end - start) / (second / 1000) : 0;
+}
+const char* windows_exit_reason(DWORD code) {
+  switch (code) {
+    case 0x80000003: return "STATUS_BREAKPOINT";
+    case 0xc0000005: return "STATUS_ACCESS_VIOLATION";
+    case 0xc000001d: return "STATUS_ILLEGAL_INSTRUCTION";
+    case 0xc000008e: return "STATUS_FLOAT_DIVIDE_BY_ZERO";
+    case 0xc0000094: return "STATUS_INTEGER_DIVIDE_BY_ZERO";
+    case 0xc00000fd: return "STATUS_STACK_OVERFLOW";
+    case 0xc000013a: return "STATUS_CONTROL_C_EXIT";
+    case 0xc0000374: return "STATUS_HEAP_CORRUPTION";
+    case 0xc0000409: return "STATUS_STACK_BUFFER_OVERRUN";
+    default: return nullptr;
+  }
+}
 std::string lower(std::string value) {
   for (char& c : value) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
   return value;
@@ -197,6 +215,31 @@ bool safe_frame(std::string_view line) {
       && std::string_view("._$-").find(c) == std::string_view::npos) return false;
   return true;
 }
+
+// HotSpot uses slash-delimited class names and JVM descriptors. Copy only the
+// frame category and the symbolic member, omitting addresses and trailing text.
+std::string_view hotspot_member(std::string_view line) {
+  if (!(line.starts_with("j ") || line.starts_with("J "))) return {};
+  const auto first = line.find_first_not_of(' ', 1);
+  if (first == std::string_view::npos) return {};
+  auto symbol = line.substr(first);
+  if (line[0] == 'J') {
+    const auto last = symbol.find('(');
+    if (last == std::string_view::npos) return {};
+    symbol = symbol.substr(0, last);
+    const auto space = symbol.find_last_of(' ');
+    if (space != std::string_view::npos) symbol.remove_prefix(space + 1);
+  } else {
+    const auto descriptor = symbol.find('(');
+    if (descriptor == std::string_view::npos) return {};
+    symbol = symbol.substr(0, descriptor);
+  }
+  if (symbol.empty() || symbol.size() > 220 || symbol.find('.') == std::string_view::npos
+      || symbol.front() == '/' || symbol.find("..") != std::string_view::npos
+      || symbol.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/$<>.") != std::string_view::npos)
+    return {};
+  return symbol;
+}
 bool read_file(const std::filesystem::path& path, const crash_detail::Context& context,
                std::uint64_t exited, std::string& contents, bool& truncated, bool game_candidate = false) {
   if (!local_path(path) || !ordinary_directory(path.parent_path())) return false;
@@ -224,7 +267,8 @@ bool pid_evidence(std::string_view text, DWORD pid) {
   std::size_t found = end.find(token);
   while (found != std::string_view::npos) {
     const auto after = found + token.size();
-    if (after < end.size() && (end[after] == ',' || end[after] == ' ' || end[after] == '\r' || end[after] == '\n')) return true;
+    const bool before_pid = found == 0 || std::string_view(" ,\t\r\n(").find(end[found - 1]) != std::string_view::npos;
+    if (before_pid && (after == end.size() || std::string_view(" ,\t\r\n)").find(end[after]) != std::string_view::npos)) return true;
     found = end.find(token, after);
   }
   return false;
@@ -246,7 +290,12 @@ bool error_name(std::wstring_view name, const std::wstring& configured) {
     if ((c < L'0' || c > L'9') && c != L'-' && c != L'_') return false;
   return true;
 }
-std::string collect(const crash_detail::Context& context, std::uint64_t exited, bool& fatal, bool abnormal_code) {
+struct CrashEvidence {
+  bool jvm = false;
+  bool badlion = false;
+};
+
+std::string collect(const crash_detail::Context& context, std::uint64_t exited, CrashEvidence& evidence, bool abnormal_code) {
   std::ostringstream report; unsigned accepted = 0;
   std::vector<std::filesystem::path> visited;
   const auto probe = [&](const std::filesystem::path& path) {
@@ -256,7 +305,7 @@ std::string collect(const crash_detail::Context& context, std::uint64_t exited, 
     visited.push_back(normalized);
     std::string text; bool truncated = false;
     if (!read_file(normalized, context, exited, text, truncated) || !pid_evidence(text, context.pid)) return;
-    fatal = true; ++accepted;
+    evidence.jvm = true; ++accepted;
     report << "\nPID-matched JVM fatal log " << accepted << " (sanitized diagnostic excerpt"
            << (truncated ? "; source read capped" : "") << "):\n" << crash_detail::diagnostic_excerpt(text);
   };
@@ -287,10 +336,25 @@ std::string collect(const crash_detail::Context& context, std::uint64_t exited, 
       }
     }
   }
+  if (context.client == ClientKind::Badlion) {
+    const auto filename = L"crash-" + std::to_wstring(context.pid) + L"-client.txt";
+    for (const auto& root : context.roots) {
+      const auto path = root / L"logs" / L"blclient" / L"crash-reports" / filename;
+      std::string text; bool truncated = false;
+      if (!read_file(path, context, exited, text, truncated, true)) continue;
+      std::string_view header(text);
+      if (header.starts_with("\xef\xbb\xbf")) header.remove_prefix(3);
+      if (header.substr(0, header.find_first_of("\r\n")) != "---- BLC Crash Report ----") continue;
+      evidence.badlion = true;
+      report << "\nPID-matched Badlion crash report (sanitized diagnostic excerpt"
+             << (truncated ? "; source read capped" : "") << "):\n" << crash_detail::diagnostic_excerpt(text);
+      break;
+    }
+  }
   // Chat, properties, launch parameters, environment, profile names and arbitrary
   // client logs are intentionally not copied. A missing fatal file still leaves
   // the exact process/build/exit diagnosis available to the user.
-  if (!fatal) report << "\nNo recent PID-matched JVM fatal log was found in the bounded search.\n";
+  if (!evidence.jvm) report << "\nNo recent PID-matched JVM fatal log was found in the bounded search.\n";
   // Minecraft reports have no trustworthy PID. They can supplement an already
   // abnormal exit, but must never turn exit code zero into a crash diagnosis.
   const auto crash_directory = context.game_directory / L"crash-reports";
@@ -351,10 +415,16 @@ bool export_report(const std::string& contents, const crash_detail::Context& con
   return complete;
 }
 bool valid_identity(const crash_detail::Context& context) {
-  if (!context.pid || !context.created || context.observed < context.created
-      || (context.client != ClientKind::Lunar && context.client != ClientKind::Badlion
-          && context.client != ClientKind::Vanilla && context.client != ClientKind::Forge)
-      || (context.runtime != "lunar" && context.runtime != "vanilla") || context.payload_hash.size() != 64) return false;
+  if (!context.pid || !context.created || context.observed < context.created || context.payload_hash.size() != 64)
+    return false;
+  switch (context.client) {
+    case ClientKind::Lunar: if (context.runtime != "lunar") return false; break;
+    case ClientKind::Forge: if (context.runtime != "forge") return false; break;
+    case ClientKind::Badlion: case ClientKind::Vanilla:
+      if (context.runtime != "vanilla") return false;
+      break;
+    default: return false;
+  }
   for (char c : context.payload_hash) if (!std::isxdigit(static_cast<unsigned char>(c))) return false;
   return true;
 }
@@ -386,6 +456,10 @@ Context capture(HANDLE target, ClientKind client, std::string runtime, std::stri
   context.pid = GetProcessId(target); context.created = filetime(created); context.observed = now_filetime();
   context.client = client; context.runtime = std::move(runtime); context.payload_hash = std::move(payload_hash);
   game_paths(target, context);
+  if (client == ClientKind::Badlion) {
+    const auto appdata = environment(L"APPDATA");
+    if (!appdata.empty()) add_root(context, std::filesystem::path(appdata) / L".minecraft");
+  }
   add_root(context, environment(L"TEMP")); add_root(context, environment(L"TMP"));
   return context;
 }
@@ -401,19 +475,30 @@ std::string diagnostic_excerpt(const std::string& text) {
       if (line.find(reason) != std::string::npos && output.find(reason) == std::string::npos) output += std::string("Condition: ") + reason + "\n";
     for (const char* exception : {"java.lang.NullPointerException", "java.lang.IllegalStateException", "java.lang.RuntimeException",
                                   "java.lang.StackOverflowError", "java.lang.ArrayIndexOutOfBoundsException", "java.lang.NoClassDefFoundError",
-                                  "java.lang.LinkageError", "java.util.ConcurrentModificationException"})
+                                  "java.lang.ClassNotFoundException", "java.lang.LinkageError", "java.util.ConcurrentModificationException"})
       if (line.find(exception) != std::string::npos && output.find(exception) == std::string::npos)
         output += std::string("Java exception: ") + exception + "\n";
     if (frames < 64 && safe_frame(line)) { output += line + '\n'; ++frames; }
+    if (frames < 64) {
+      const auto member = hotspot_member(line);
+      if (!member.empty()) {
+        output += line[0] == 'J' ? "HotSpot compiled frame: " : "HotSpot interpreted frame: ";
+        output.append(member);
+        output += '\n';
+        ++frames;
+      }
+    }
     // Keep only trusted module names and a hexadecimal offset, never its path.
     if (line.starts_with("C  [") || line.starts_with("V  [")) {
       auto bracket = line.find('['), plus = line.find('+', bracket), close = line.find(']', bracket);
       if (plus == std::string::npos || close == std::string::npos || close < plus) continue;
       auto module = lower(line.substr(bracket + 1, plus - bracket - 1));
-      const std::array<std::string_view, 10> known{"adnin.dll", "adninvanilla.dll", "jvm.dll", "java.dll", "lwjgl64.dll",
-          "ntdll.dll", "kernel32.dll", "kernelbase.dll", "nvoglv64.dll", "atio6axx.dll"};
+      const std::array<std::string_view, 15> known{"adnin.dll", "adninvanilla.dll", "adninforge.dll", "jvm.dll",
+          "java.dll", "lwjgl64.dll", "lwjgl.dll", "opengl32.dll", "ntdll.dll", "kernel32.dll", "kernelbase.dll",
+          "nvoglv64.dll", "atio6axx.dll", "ig9icd64.dll", "igxelpicd64.dll"};
       auto offset = line.substr(plus + 1, close - plus - 1);
-      if (std::find(known.begin(), known.end(), module) == known.end() || offset.size() > 18 || !offset.starts_with("0x")) continue;
+      if (std::find(known.begin(), known.end(), module) == known.end() || offset.size() < 3
+          || offset.size() > 18 || !offset.starts_with("0x")) continue;
       if (offset.find_first_not_of("0123456789abcdefABCDEF", 2) != std::string::npos) continue;
       output += "Native frame: " + module + "+" + offset + '\n';
     }
@@ -433,20 +518,31 @@ int wait_and_export(HANDLE target, const Context& context, const std::filesystem
   DWORD code = 0; FILETIME created{}, exited{}, kernel{}, user{};
   if (!GetExitCodeProcess(target, &code) || !GetProcessTimes(target, &created, &exited, &kernel, &user)) return 2;
   if (settle_ms) Sleep(std::min<DWORD>(settle_ms, 2000));
-  bool fatal = false; const auto extra = collect(context, filetime(exited), fatal, code != 0);
-  if (code == 0 && !fatal) return 0;
+  const auto exit_time = filetime(exited);
+  CrashEvidence evidence; const auto extra = collect(context, exit_time, evidence, code != 0);
+  // A manual Badlion shutdown can return 0x1337. PID-matched crash evidence overrides it.
+  const bool expected_exit = code == 0 || (context.client == ClientKind::Badlion && code == badlion_manual_exit_code);
+  if (expected_exit && !evidence.jvm && !evidence.badlion) return 0;
   std::ostringstream log;
-  log << "Adnin automatic crash diagnostics\nFormat: 1\nResult: Abnormal exit / cause unconfirmed\n"
+  log << "Adnin automatic crash diagnostics\nFormat: 2\nResult: Abnormal exit / cause unconfirmed\n"
       << "This report does not establish that Adnin caused the exit.\n"
       << "Client: " << client_name(context.client) << "\nRuntime profile: " << context.runtime
       << "\nPayload SHA-256: " << context.payload_hash << "\nProcess ID: " << context.pid
       << "\nProcess started (UTC): " << timestamp(context.created) << "\nMonitoring began (UTC): " << timestamp(context.observed)
-      << "\nProcess exited (UTC): " << timestamp(filetime(exited)) << "\nExit code: 0x"
-      << std::hex << std::setw(8) << std::setfill('0') << code << std::dec << " (" << code << ")\n"
-      << "PID-matched JVM fatal evidence: " << (fatal ? "yes" : "no") << '\n'
+      << "\nProcess exited (UTC): " << timestamp(exit_time)
+      << "\nProcess lifetime (ms): " << elapsed_ms(context.created, exit_time)
+      << "\nMonitored time (ms): " << elapsed_ms(context.observed, exit_time)
+      << "\nProcess CPU time (ms): user=" << filetime(user) / (second / 1000)
+      << ", kernel=" << filetime(kernel) / (second / 1000)
+      << "\nExit code: 0x" << std::hex << std::setw(8) << std::setfill('0') << code << std::dec << " (" << code << ")\n";
+  if (const auto reason = windows_exit_reason(code)) log << "Windows exit status: " << reason << '\n';
+  log << "Report trigger: " << (evidence.jvm ? "PID-matched JVM fatal log" :
+          evidence.badlion ? "PID-matched Badlion crash report" : "unexpected nonzero exit code") << '\n'
+      << "PID-matched JVM fatal evidence: " << (evidence.jvm ? "yes" : "no") << '\n'
+      << "PID-matched Badlion crash evidence: " << (evidence.badlion ? "yes" : "no") << '\n'
       << "Privacy: diagnostic excerpts only; no memory dump, chat, command line, account data, credentials, URLs or upload.\n"
       << "Old/arbitrary client logs and configuration files are omitted; any game-directory candidate is explicitly unconfirmed.\n" << extra;
-  return export_report(log.str(), context, filetime(exited), test_output) ? 0 : 3;
+  return export_report(log.str(), context, exit_time, test_output) ? 0 : 3;
 }
 bool launch(HANDLE target, const Context& context, const std::filesystem::path& executable, const std::filesystem::path& test_output) {
   if (!valid_identity(context) || !same_process(target, context)) return false;

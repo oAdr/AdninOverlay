@@ -8,7 +8,9 @@ public final class AdninGameModules {
     private static final Object LIFECYCLE = new Object();
     private static volatile boolean stopped;
     private static boolean unloadKeyArmed;
+    private static boolean explicitUnloadPending;
     private static volatile boolean hotkeyUnloadRequested;
+    private static volatile boolean packetObserverAbsent;
     private static long nextSoundTick = Long.MIN_VALUE;
     private static boolean soundFailure, anticheatFailure;
     private static Object uiWorld;
@@ -41,10 +43,10 @@ public final class AdninGameModules {
         if (mc == null || !mc.isCallingFromMinecraftThread() || stopped) return;
         // Keep stop's optional-worker barrier outside LIFECYCLE: the Features
         // callback holds its own monitor while entering this tick.
-        if (pollUnloadKey(mc)) {
+        if (explicitUnloadPending || pollUnloadKey(mc)) {
             stop();
-            // Publish only after client-side stop has completed. Native polling
-            // may acknowledge this request after key release or packet draining.
+            // Publish only after client-side stop. Native polling detaches input,
+            // but JNI entry points stay mapped for the lifetime of the process.
             hotkeyUnloadRequested = true;
             return;
         }
@@ -78,6 +80,14 @@ public final class AdninGameModules {
             // catch-up tick without synthesizing evidence for missing ticks.
             if (!gameTick) return;
             try {
+                AdninBedAlertHost.tick(mc);
+            } catch (RuntimeException | LinkageError failure) {
+                AdninBedAlertHost.stop();
+                AdninGui4.bedAlert = false;
+                error(mc, "[BedAlert] Disabled after a client compatibility error.");
+                AdninBedAlertApi.LOG.log(java.util.logging.Level.WARNING, "BedAlert disabled", failure);
+            }
+            try {
                 AdninAnticheat.tick(mc);
                 anticheatFailure = false;
             } catch (Exception | LinkageError failure) {
@@ -90,6 +100,23 @@ public final class AdninGameModules {
 
     /** Native workers read this latch; they never inspect or consume game input. */
     public static boolean isHotkeyUnloadRequested() { return hotkeyUnloadRequested; }
+
+    public static boolean isStopped() { return stopped; }
+
+    /** Input can detach once a loaded packet observer has drained. */
+    static boolean isPacketObserverQuiescent() {
+        if (packetObserverAbsent) return true;
+        try { return AdninPacketLog.isQuiescent(); }
+        catch (RuntimeException | LinkageError unavailable) { return false; }
+    }
+
+    /** Queue an explicit UI request for the next client tick, after the screen can close. */
+    public static boolean requestUnload(Minecraft mc) {
+        if (mc == null || mc != Minecraft.getMinecraft() || !mc.isCallingFromMinecraftThread() || stopped)
+            return false;
+        explicitUnloadPending = true;
+        return true;
+    }
 
     private static boolean pollUnloadKey(Minecraft mc) {
         try {
@@ -117,13 +144,14 @@ public final class AdninGameModules {
         }
     }
 
-    /** Called by the existing unload barrier; safe on its native worker thread. */
+    /** Idempotent feature cleanup, also safe when requested by a native worker. */
     public static void stop() {
         synchronized (LIFECYCLE) {
             if (stopped) return;
             stopped = true;
             AdninSessionHud.enabled = false;
             uiWorld = null;
+            AdninBedAlertHost.stop();
             AdninReplay.shutdown();
             AdninMatchTeams.clear();
             AdninClientSounds.shutdown();
@@ -131,7 +159,7 @@ public final class AdninGameModules {
         }
         // Packet pipeline teardown is queued on Netty; never wait for its
         // EventLoop while stopping the client task pump.
-        AdninPacketLog.shutdown();
+        stopPacketObserver();
         AdninPartyQueueQuery.shutdown();
         AdninFeatures.shutdown();
         // OpenGL deletion must run on the client thread even when the native
@@ -146,6 +174,17 @@ public final class AdninGameModules {
             }
         } catch (RuntimeException unavailable) { }
           catch (LinkageError unavailable) { }
+    }
+
+    private static void stopPacketObserver() {
+        try { AdninPacketLog.shutdown(); }
+        catch (RuntimeException | LinkageError unavailable) {
+            // Some compatibility loaders never define this optional class.
+            // Distinguish that case from a loaded observer that cannot confirm quiescence.
+            try { Class.forName("AdninPacketLog", false, AdninGameModules.class.getClassLoader()); }
+            catch (ClassNotFoundException absent) { packetObserverAbsent = true; }
+            catch (RuntimeException | LinkageError unresolved) { }
+        }
     }
 
     private static void disposeUiSafely() {

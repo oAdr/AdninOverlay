@@ -1,5 +1,6 @@
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Properties;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -31,13 +32,64 @@ public final class AdninUiInputLifecycleTest {
     }
 
     private static AdninGui4 screen(int panel) {
+        AdninGui4 screen = openScreen();
+        screen.selectedTheme = panel;
+        return screen;
+    }
+
+    private static AdninGui4 openScreen() {
         AdninGui4 screen = new AdninGui4();
-        screen.width = 800; screen.height = 560; screen.selectedTheme = panel;
+        screen.width = 800; screen.height = 560;
         screen.initGui();
         return screen;
     }
 
+    private static void rememberConfigView() throws Exception {
+        AdninGui4.loadUiSettings(new Properties());
+        AdninGui4 first = openScreen();
+        check(first.selectedTheme == 1, "Older settings keep the default page");
+        first.selectedTheme = 3;
+        field("drawnTheme").setInt(first, 3);
+        field("visualScroll").setDouble(first, -40);
+        field("overlayScroll").setInt(first, -75);
+        field("utilsScroll").setInt(first, -50);
+        first.onGuiClosed();
+
+        AdninGui4 reopened = openScreen();
+        check(reopened.selectedTheme == 3, "New screen restores the previous page");
+        check(field("overlayScroll").getInt(reopened) == -40, "Reopen restores the visible scroll position");
+        check(field("utilsScroll").getInt(reopened) == -50, "Reopen remembers scroll on the other pages");
+
+        reopened.selectedTheme = 2;
+        reopened.width = 640;
+        reopened.initGui();
+        check(reopened.selectedTheme == 2, "Resizing does not replace the current page");
+        reopened.onGuiClosed();
+
+        Properties saved = new Properties();
+        AdninGui4.saveUiSettings(saved);
+        AdninGui4.loadUiSettings(new Properties());
+        AdninGui4.loadUiSettings(saved);
+        AdninGui4 restored = openScreen();
+        check(restored.selectedTheme == 2, "Saved settings reload the page from the latest close");
+        check(field("overlayScroll").getInt(restored) == -40, "Saved settings reload per-page positions");
+        restored.onGuiClosed();
+
+        saved.setProperty("ui.configPage", "-1");
+        saved.setProperty("ui.configScroll.1", "123");
+        saved.setProperty("ui.configScroll.3", "-2147483648");
+        AdninGui4.loadUiSettings(saved);
+        AdninGui4 invalid = openScreen();
+        int overlayScroll = field("overlayScroll").getInt(invalid);
+        check(invalid.selectedTheme == 1, "An obsolete page falls back to the default");
+        check(field("anticheatScroll").getInt(invalid) == 0, "Positive scroll falls back to the top");
+        check(overlayScroll <= 0 && overlayScroll > -1000, "Stale scroll is clamped to the current panel height");
+        invalid.onGuiClosed();
+    }
+
     private static void dragging(AdninGui4 screen) throws Exception {
+        for (AdninProLayout.Item item : screen.proPage(0).items)
+            if (item.key.equals("ui.scalePercent")) field("proDrag").set(screen,item);
         field("draggingUiScale").setBoolean(screen, true);
         field("draggingHitboxSlider").setBoolean(screen, true);
         field("hitboxSliderTrackX").setInt(screen, 350);
@@ -45,6 +97,7 @@ public final class AdninUiInputLifecycleTest {
     }
 
     private static void noDrag(AdninGui4 screen, String context) throws Exception {
+        check(field("proDrag").get(screen)==null, context + ": Pro slider capture cleared");
         check(!field("draggingUiScale").getBoolean(screen), context + ": UI scale drag cleared");
         check(!field("draggingHitboxSlider").getBoolean(screen), context + ": hitbox drag cleared");
         check(field("hitboxSliderTrackX").getInt(screen) == 0
@@ -188,8 +241,107 @@ public final class AdninUiInputLifecycleTest {
         }
     }
 
+    private static void commaInput() throws Exception {
+        Keyboard.reset(false);AdninGui4 s=screen(1);
+        field("activeInput").setInt(s,10);AdninAnticheat.ignoredPlayers="Alice";
+        Method edit=AdninGui4.class.getDeclaredMethod("keyTyped",char.class,int.class);edit.setAccessible(true);
+        edit.invoke(s,',',51);edit.invoke(s,'B',48);
+        check(AdninAnticheat.ignoredPlayers.equals("Alice,B"),"ignored-player input preserves commas while editing");
+        s.onGuiClosed();
+    }
+
+    private static void drawAt(AdninGui4 s,int[] point) {
+        try { s.drawScreen(point[0],point[1],0); throw new AssertionError("Expected renderer boundary"); }
+        catch (AdninUi.RenderBoundary expected) { }
+    }
+    private static int[] physical(AdninGui4 s,float x,float y) throws Exception {
+        float scale=field("uiScale").getFloat(s);
+        return new int[]{Math.round(x*scale),Math.round((y+field("animatedYOffset").getFloat(s))*scale)};
+    }
+    private static int[] tabPoint(AdninGui4 s,int option) throws Exception {
+        AdninGlassTabs tabs=(AdninGlassTabs)field("navigationTabs").get(s);
+        return physical(s,s.winX+field("PANEL_INSET").getInt(null)+tabs.x[option]+tabs.widths[option]/2,
+            s.winY+field("HEADER_H").getInt(null)+field("PANEL_INSET").getInt(null)+5+tabs.y[option]+tabs.optionHeight()/2);
+    }
+    private static void tabsReleaseOrdering() throws Exception {
+        Keyboard.reset(false);Mouse.down=true;AdninGui4.uiScalePercent=100;
+        AdninGui4 s=screen(0);field("openedAt").setLong(s,System.nanoTime()-1000000000L);
+        int[] target=tabPoint(s,4);
+        s.mouseClicked(target[0],target[1],0);drawAt(s,target);
+        Mouse.down=false;drawAt(s,target); // Render observes the release before the GUI event.
+        check(s.selectedTheme==4,"polled release commits navigation before delayed mouseReleased");
+        s.mouseReleased(target[0],target[1],0);
+        check(s.selectedTheme==4&&field("heldTabs").get(s)==null,"delayed release cannot revert or repeat selection");
+        s.onGuiClosed();
+    }
+    private static Object call(AdninGui4 s,String name,Class<?>[] types,Object... args)throws Exception {
+        Method m=AdninGui4.class.getDeclaredMethod(name,types);m.setAccessible(true);return m.invoke(s,args);
+    }
+    private static AdninProLayout.Item choice(AdninGui4 s,String key)throws Exception {
+        for(AdninProLayout.Item item:s.proPage(s.selectedTheme).items)if(item.key.equals(key)){
+            int scroll=Math.max(Math.min(0,(Integer)call(s,"viewportHeight",new Class<?>[0])-5-s.proPage(s.selectedTheme).height),Math.min(0,100-item.y));
+            call(s,"setPanelScroll",new Class<?>[]{int.class,int.class},s.selectedTheme,scroll);
+            field("visualScroll").setDouble(s,scroll);field("drawnTheme").setInt(s,s.selectedTheme);
+            return item;
+        }throw new AssertionError(key);
+    }
+    private static int[] choicePoint(AdninGui4 s,AdninProLayout.Item item,int option)throws Exception {
+        AdninGlassTabs tabs=item.tabs;
+        return physical(s,(Integer)call(s,"proContentX",new Class<?>[0])+item.x+tabs.x[option]+tabs.widths[option]/2,
+            s.winY+field("HEADER_H").getInt(null)+field("PANEL_INSET").getInt(null)+5+(float)field("visualScroll").getDouble(s)
+            +item.y+16+tabs.y[option]+tabs.optionHeight()/2);
+    }
+    private static void tabsGestures()throws Exception {
+        for(int percent:new int[]{70,100,140})for(boolean eventFirst:new boolean[]{false,true}){
+            Mouse.created=Mouse.down=true;org.lwjgl.opengl.Display.active=true;AdninGui4.uiScalePercent=percent;
+            AdninGui4 s=screen(0);field("openedAt").setLong(s,System.nanoTime()-1000000000L);
+            int[] start=tabPoint(s,0),target=tabPoint(s,6);
+            s.mouseClicked(start[0],start[1],0);drawAt(s,target);
+            if(eventFirst)s.mouseReleased(target[0],target[1],0);else Mouse.down=false;
+            drawAt(s,target);
+            check(s.selectedTheme==6,"navigation drag commits for either release order at "+percent+"%");
+            Mouse.down=false;s.mouseReleased(target[0],target[1],0);drawAt(s,target);
+            check(s.selectedTheme==6,"later frame/event preserves dragged navigation");
+            Mouse.down=true;start=tabPoint(s,6);target=tabPoint(s,1);
+            s.mouseClicked(start[0],start[1],0);s.mouseReleased(target[0],target[1],0);
+            check(s.selectedTheme==1,"fast navigation drag works without a rendered intermediate frame");
+            s.onGuiClosed();
+
+            for(String key:new String[]{"ui.language","overlayResourceLocation","overlayGamemodeEdit"}){
+                int page=key.equals("ui.language")?0:key.equals("overlayResourceLocation")?2:3;
+                AdninLanguage.setLanguage("en");AdninGui4.overlayResourceLocation="tab";
+                AdninGui4.overlayResourceHeader=true;AdninGui4.setOverlayGamemodeEdit("bedwars");
+                s=screen(page);field("openedAt").setLong(s,System.nanoTime()-1000000000L);
+                AdninProLayout.Item item=choice(s,key);
+                start=choicePoint(s,item,0);target=choicePoint(s,item,1);
+                Mouse.down=true;s.mouseClicked(target[0],target[1],0);drawAt(s,target);
+                AdninFeatures.saves=0;
+                if(eventFirst)s.mouseReleased(target[0],target[1],0);else Mouse.down=false;
+                drawAt(s,target);
+                check(item.values[1].equals(call(s,"proValue",new Class<?>[]{AdninProLayout.Item.class},item)),key+" click commits for both event orders");
+                int saves=AdninFeatures.saves;
+                s.mouseReleased(target[0],target[1],0);drawAt(s,target);
+                check(saves>0&&saves==AdninFeatures.saves,key+" committed once, without duplicate saves");
+                item=choice(s,key);start=choicePoint(s,item,1);target=choicePoint(s,item,0);
+                Mouse.down=true;s.mouseClicked(start[0],start[1],0);s.mouseReleased(target[0],target[1],0);
+                check(item.values[0].equals(call(s,"proValue",new Class<?>[]{AdninProLayout.Item.class},item)),key+" fast drag selects on release");
+                s.onGuiClosed();
+            }
+        }
+        AdninGui4.uiScalePercent=100;Mouse.down=true;
+        AdninGui4 s=screen(0);field("openedAt").setLong(s,System.nanoTime()-1000000000L);
+        int[] target=tabPoint(s,3);s.mouseClicked(target[0],target[1],0);
+        org.lwjgl.opengl.Display.active=false;drawAt(s,target);
+        org.lwjgl.opengl.Display.active=true;Mouse.down=false;s.mouseReleased(target[0],target[1],0);
+        check(s.selectedTheme==0&&field("heldTabs").get(s)==null,"focus loss cancels instead of committing");
+        Mouse.down=true;s.mouseClicked(target[0],target[1],0);s.initGui();s.mouseReleased(target[0],target[1],0);
+        check(s.selectedTheme==0,"resize cancels captured selection");
+        Mouse.down=true;s.mouseClicked(target[0],target[1],0);key(s,1);s.mouseReleased(target[0],target[1],0);
+        check(s.selectedTheme==0,"Escape cancels captured selection");s.onGuiClosed();
+        Mouse.created=Mouse.down=true;org.lwjgl.opengl.Display.active=true;
+    }
     public static void main(String[] args) throws Exception {
-        closingAndResize(); repeatOwnership(); enterKeys();
+        rememberConfigView(); closingAndResize(); repeatOwnership(); enterKeys(); commaInput();tabsReleaseOrdering();tabsGestures();
         System.out.println("AdninUiInputLifecycleTest: " + checks
             + " checks passed; production Gui4 draw/key/release/init/close paths;"
             + " owned input and renderer boundary; no game, GL, config, API, network or native payload");

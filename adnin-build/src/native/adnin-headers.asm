@@ -24,10 +24,26 @@ header_string:
     test rdi, rdi
     jz .width_ready
     mov esi, [rdi+0x44]
+    ; The compatibility catalog shares the old Stars label with stars_new.
+    ; Identify the column by key before creating the measurement/draw string.
+    cmp qword [rdi+0x10], 9
+    jne .width_ready
+    mov rcx, rdi
+    cmp qword [rdi+0x18], 16
+    jb .header_key
+    mov rcx, [rdi]
+.header_key:
+    mov rax, 'stars_ne'
+    cmp qword [rcx], rax
+    jne .width_ready
+    cmp byte [rcx+8], 'w'
+    jne .width_ready
+    lea r12, [stars_new_title]
 .width_ready:
     xor edi, edi
     test rbx, rbx
     jz .done
+    mov rcx, rbx
     mov rax, [rbx]
     call [rax+EXCEPTION_CHECK]
     mov [rsp+0x38], eax
@@ -116,6 +132,7 @@ header_string:
 header_end:
 header_name: db 'nativeOverlayHeader',0
 header_sig: db '(Ljava/lang/String;Ljava/lang/Object;I)Ljava/lang/String;',0
+stars_new_title: db 'Stars New',0
 align 4, db 0
 header_unwind:
     db 1, header_string.prolog-header_string, 6, 0

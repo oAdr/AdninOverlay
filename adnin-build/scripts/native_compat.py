@@ -201,10 +201,12 @@ def build_bridge(data, nasm):
     payload = final_payload
     replay_overlay = native_replay.reviewed_patches(pe, 'vanilla', code_rva, meta)
     replay_stats = native_replay_stats.reviewed_hook(pe, 'vanilla', code_rva, meta)
+    tab_stats = bridge.native_tab_stats.reviewed_hooks(pe, 'vanilla')
     replay_denick = native_replay_denick.reviewed_patch(pe, 'vanilla', code_rva, meta)
     number_polling = native_number_poll.reviewed_patches(pe, 'vanilla', code_rva, meta)
     api_policy = native_api_policy.reviewed_patches(pe, 'vanilla', code_rva, meta)
     header_localization = bridge.native_headers.reviewed_patches(pe, 'vanilla', code_rva, meta)
+    tab_glass = bridge.native_tab_glass.reviewed_patches(pe, 'vanilla', code_rva, meta)
     process_entry = bridge.native_process_entry.reviewed_patch(pe,'vanilla',code_rva,meta)
     game_state = bridge.native_game_state.reviewed_hook(pe,'vanilla',code_rva,meta)
     skin_policy = bridge.native_skin_policy.reviewed_patches(pe, 'vanilla')
@@ -225,7 +227,7 @@ def build_bridge(data, nasm):
     state_raw = code_raw + code_raw_size
     # +8 registered u32; +12 stopped u32; +16 heartbeat u64;
     # +24 NewChat global jclass; +32 static stop jmethodID.
-    state = STATE_MAGIC + bytes(bridge.native_input_hooks.STATE_SIZE-8)
+    state = STATE_MAGIC + bytes(bridge.native_input_hooks.STATE_SIZE - 8 + bridge.native_tab_stats.STATE_BYTES)
     state_raw_size = align(len(state), file_align)
     image_size = align(state_rva + len(state), section_align)
     header_at = pe.sections[-1].get_file_offset() + 40
@@ -238,10 +240,15 @@ def build_bridge(data, nasm):
         result[offset:offset + len(value)] = value
         patches.append(dict(offset=offset, before=before.hex(), after=value.hex(), reason=reason))
     hooks = []
+    patch(*bridge.welcome_toast_patch(pe, 0x1d40c, 0x3a6a0))
     patch(process_entry['offset'],bytes.fromhex(process_entry['after']),process_entry['reason'])
     for site, target, name in HOOKS:
         replacement = code_rva + meta[name]
         patch(pe.get_offset_from_rva(site), bridge.call_bytes(site, replacement), 'Compatibility JNI ' + name)
+        hooks.append(dict(callRva=site, originalTargetRva=target, bridgeTargetRva=replacement, callback=name))
+    for site, target, name in tab_stats:
+        replacement = code_rva + meta[name]
+        patch(pe.get_offset_from_rva(site), bridge.call_bytes(site, replacement), 'Ordinary Tab stats ' + name)
         hooks.append(dict(callRva=site, originalTargetRva=target, bridgeTargetRva=replacement, callback=name))
     register_target = code_rva + meta['register']
     patch(pe.get_offset_from_rva(REGISTER_SITE), bridge.call_bytes(REGISTER_SITE, register_target) + b'\x90',
@@ -249,7 +256,7 @@ def build_bridge(data, nasm):
     hooks.append(dict(callRva=REGISTER_SITE, originalTargetRva=None, bridgeTargetRva=register_target, callback='registerClientTick'))
     unload_target = code_rva + meta['unloadKey']
     patch(pe.get_offset_from_rva(UNLOAD_KEY_SITE), bridge.call_bytes(UNLOAD_KEY_SITE, unload_target) + b'\x90',
-          'Require client-authorized unload request before stopping callbacks; never read system-wide End state')
+          'Detach overlay input after a client-authorized stop and keep JNI code mapped until process exit')
     hooks.append(dict(callRva=UNLOAD_KEY_SITE, originalTargetRva=None, bridgeTargetRva=unload_target, callback='stopClientPumpBeforeUnload'))
     patch(pe.get_offset_from_rva(legacy_anticheat['callRva']), native_anticheat.REPLACEMENT,
           legacy_anticheat['reason'])
@@ -265,6 +272,8 @@ def build_bridge(data, nasm):
     for item in api_policy['patches']:
         patch(pe.get_offset_from_rva(item['siteRva']),bytes.fromhex(item['after']),item['reason'])
     for item in header_localization['patches']:
+        patch(pe.get_offset_from_rva(item['siteRva']), bytes.fromhex(item['after']), item['reason'])
+    for item in tab_glass['patches']:
         patch(pe.get_offset_from_rva(item['siteRva']), bytes.fromhex(item['after']), item['reason'])
     for item in input_hooks['patches']:
         patch(pe.get_offset_from_rva(item['siteRva']),bytes.fromhex(item['after']),item['reason'])
@@ -312,7 +321,8 @@ def build_bridge(data, nasm):
                   runtimeFunctionTable=dict(rva=code_rva + table_offset, size=len(table), count=len(functions)),
                   patches=patches, runtime_metadata=runtime, legacyAnticheat=legacy_anticheat,
                   gameTickHook=game_tick_hook, replayOverlay=replay_overlay, replayStats=replay_stats, replayDenicker=replay_denick, numberPolling=number_polling,
-                  nativeApiPolicy=api_policy, skinDenickerPolicy=skin_policy, grayPlayerPolicy=player_policy, headerLocalization=header_localization,
+                  nativeApiPolicy=api_policy, skinDenickerPolicy=skin_policy, grayPlayerPolicy=player_policy,
+                  headerLocalization=header_localization, tabGlass=tab_glass,
                   processTerminationGuard=process_entry, nativeGameState=game_state,
                   nativeInputHooks=input_hooks, nativeChatPolling=chat_poll,
                   sharedConfiguration=shared_config,
@@ -330,10 +340,10 @@ def build_bridge(data, nasm):
                   unloadGuard=dict(callRva=UNLOAD_KEY_SITE, stopOwner='AdninGuiNewChat',
                                    stopMethod='adninTryStopClientPump', descriptor='()I', acknowledgement=1,
                                    systemKeyPolling=False, requiresClientAuthorizedRequest=True, originalPollIntervalMs=20,
-                                   requestSurvivesKeyRelease=True,
+                                   requestSurvivesKeyRelease=True, nativeMappedUntilProcessExit=True,
                                    busyAction='return zero; retain class/method and retry without waiting for Netty',
                                    legacyStopAbiPreserved='AdninGuiNewChat.adninStopClientPump()V',
-                                   jniErrorAction='return zero; keep cleanup and unload deferred',
+                                   jniErrorAction='return zero; retry input detachment when safe',
                                    classGlobalRefRva=state_rva + 24, stopMethodRva=state_rva + 32,
                                    stoppedFlagRva=state_rva + 12))
     return final, report

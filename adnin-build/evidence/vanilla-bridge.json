@@ -1,24 +1,24 @@
 {
-  "inputSha256": "bbb540dce697692de4a0d348794be7cb5803bd53eacb6b4f9a2aebfbc9936f1c",
-  "outputSha256": "ec81358a70c65ad42442832e1b5d69be0a98ec40da05e69445694fa5c4ea4b2d",
+  "inputSha256": "0f9d572fd02647a84608b75c4cd5eb972dd0bab233f627c099b7ac025baa82fc",
+  "outputSha256": "845f249d681cea4885c9aa1d848d6bfce1a54bbbc4e1b044de361688c304fe2f",
   "fixedNativeSha256": "4b66c2f91c91d7c5798488b487c5b1110d4ae74364a1ad2cd3cbae72d1e49d1d",
   "normalizedNativeTextSha256": "2be3c91504dff27c652e0ac6cf4d024794ba8fa7522e5faa496a17ad8490ad4b",
-  "imageSize": 2719744,
+  "imageSize": 3043328,
   "section": {
     "name": ".adncode",
-    "rva": 2654208,
-    "offset": 2622464,
-    "size": 58672,
-    "rawSize": 58880,
+    "rva": 2945024,
+    "offset": 2912256,
+    "size": 60096,
+    "rawSize": 60416,
     "executable": true,
     "writable": false
   },
   "stateSection": {
     "name": ".adnstat",
-    "rva": 2715648,
-    "offset": 2681344,
-    "size": 256,
-    "rawSize": 512,
+    "rva": 3006464,
+    "offset": 2972672,
+    "size": 33088,
+    "rawSize": 33280,
     "executable": false,
     "writable": true
   },
@@ -26,7 +26,7 @@
   "metadata": {
     "version": 2,
     "headerSize": 160,
-    "payloadSize": 12592,
+    "payloadSize": 13920,
     "plain": 192,
     "json": 197,
     "prelayout": 834,
@@ -54,420 +54,476 @@
     "metricsBegin": 3348,
     "metricsEnd": 3520,
     "metricsUnwind": 3584,
-    "matchStart": 3596,
-    "matchBegin": 3596,
-    "matchEnd": 3650,
-    "matchUnwind": 3676,
-    "columnCatalog": 3888,
-    "columnBegin": 3888,
-    "columnEnd": 3948,
-    "columnUnwind": 3948,
+    "matchStart": 4192,
+    "matchBegin": 4192,
+    "matchEnd": 4254,
+    "matchUnwind": 4280,
+    "columnCatalog": 4500,
+    "columnBegin": 4500,
+    "columnEnd": 4560,
+    "columnUnwind": 4560,
     "plainTags": 205,
     "jsonTags": 213,
     "plainLocal": 237,
     "plainDenick": 221,
     "jsonDenick": 229,
-    "header": 4156,
-    "headerBegin": 4156,
-    "headerEnd": 4512,
-    "headerUnwind": 4592,
-    "gameActive": 3688,
-    "gameActiveBegin": 3688,
-    "gameActiveEnd": 3834,
-    "gameActiveUnwind": 3856,
-    "processEntry": 9604,
-    "processEntryBegin": 9604,
-    "processEntryEnd": 9624,
-    "processEntryUnwind": 9624,
-    "numberGetLock": 8000,
-    "numberRegisterLock": 8000,
-    "numberPopLock": 8005,
-    "numberLockBegin": 8013,
-    "numberLockEnd": 8126,
-    "numberLockUnwind": 8128,
-    "apiKeyReady": 8269,
-    "apiKeyReadyBegin": 8269,
-    "apiKeyReadyEnd": 8321,
-    "apiKeyReadyUnwind": 8324,
-    "apiUuidReady": 8328,
-    "apiUuidReadyBegin": 8328,
-    "apiUuidReadyEnd": 8349,
-    "apiUuidReadyUnwind": 8352,
-    "apiPingProxy": 8356,
-    "apiPingProxyBegin": 8356,
-    "apiPingProxyEnd": 8361,
-    "apiPingProxyUnwind": 8364,
-    "auroraPingUrl": 8222,
-    "hypixelHttp": 8412,
-    "hypixelHttpBegin": 8412,
-    "hypixelHttpEnd": 9213,
-    "hypixelHttpUnwind": 9216,
-    "apiDecodeComponent": 9352,
-    "apiDecodeComponentBegin": 9352,
-    "apiDecodeComponentEnd": 9485,
-    "apiDecodeComponentUnwind": 9488,
-    "apiRefreshFailures": 9492,
-    "apiRefreshFailuresBegin": 9492,
-    "apiRefreshFailuresEnd": 9577,
-    "apiRefreshFailuresUnwind": 9580,
-    "replayRdi": 4652,
-    "replayRdiBegin": 4652,
-    "replayRdiEnd": 4894,
-    "replayRdiUnwind": 4896,
-    "replayRbx": 4908,
-    "replayRbxBegin": 4908,
-    "replayRbxEnd": 5150,
-    "replayRbxUnwind": 5152,
-    "replayFrame": 5164,
-    "replayFrameBegin": 5164,
-    "replayFrameEnd": 5411,
-    "replayFrameUnwind": 5412,
-    "replayStats": 5501,
-    "replayStatsBegin": 5501,
-    "replayStatsEnd": 6692,
-    "replayStatsUnwind": 6692,
-    "replayStatsQueue": 6720,
-    "replayStatsQueueBegin": 6720,
-    "replayStatsQueueEnd": 6796,
-    "replayStatsQueueUnwind": 6796,
-    "replayStatsCleanup": 6808,
-    "replayStatsCleanupBegin": 6808,
-    "replayStatsCleanupEnd": 6857,
-    "replayStatsCleanupUnwind": 6860,
-    "replayStatsFrameCleanup": 6868,
-    "replayStatsFrameCleanupBegin": 6868,
-    "replayStatsFrameCleanupEnd": 6986,
-    "replayStatsFrameCleanupUnwind": 6988,
-    "replayDenickGate": 7132,
-    "replayDenickGateBegin": 7132,
-    "replayDenickGateEnd": 7363,
-    "replayDenickGateUnwind": 7364,
-    "replayNickName": 7376,
-    "replayNickNameBegin": 7376,
-    "replayNickNameEnd": 7612,
-    "replayNickNameUnwind": 7612,
-    "replayUuidCopy": 7624,
-    "replayUuidCopyBegin": 7624,
-    "replayUuidCopyEnd": 7642,
-    "replayUuidCopyUnwind": 7644,
-    "grayNumberRegister": 7789,
-    "grayNumberRegisterBegin": 7789,
-    "grayNumberRegisterEnd": 7809,
-    "grayNumberRegisterUnwind": 7812,
-    "grayStatsAllowed": 7816,
-    "grayStatsAllowedBegin": 7816,
-    "grayStatsAllowedEnd": 7836,
-    "grayStatsAllowedUnwind": 7836,
-    "grayLegacyLookup": 7840,
-    "grayLegacyLookupBegin": 7840,
-    "grayLegacyLookupEnd": 7860,
-    "grayLegacyLookupUnwind": 7860,
-    "grayLegacySuccess": 7864,
-    "grayLegacySuccessBegin": 7864,
-    "grayLegacySuccessEnd": 7884,
-    "grayLegacySuccessUnwind": 7884,
-    "graySkinRegister": 7888,
-    "graySkinRegisterBegin": 7888,
-    "graySkinRegisterEnd": 7908,
-    "graySkinRegisterUnwind": 7908,
-    "grayStatsProduce": 7912,
-    "grayStatsProduceBegin": 7912,
-    "grayStatsProduceEnd": 7933,
-    "grayStatsProduceUnwind": 7936,
-    "grayTagsProduce": 7940,
-    "grayTagsProduceBegin": 7940,
-    "grayTagsProduceEnd": 7961,
-    "grayTagsProduceUnwind": 7964,
-    "inputResolve": 9733,
-    "inputResolveBegin": 9733,
-    "inputResolveEnd": 9874,
-    "inputResolveUnwind": 11528,
-    "inputMaintain": 9874,
-    "inputMaintainBegin": 9874,
-    "inputMaintainEnd": 10409,
-    "inputMaintainUnwind": 11540,
-    "inputDetach": 10409,
-    "inputDetachBegin": 10409,
-    "inputDetachEnd": 10907,
-    "inputDetachUnwind": 11552,
-    "inputProc": 10907,
-    "inputProcBegin": 10907,
-    "inputProcEnd": 11339,
-    "inputProcUnwind": 11560,
-    "inputInitialize": 9700,
-    "inputInitializeBegin": 9700,
-    "inputInitializeEnd": 9733,
-    "inputInitializeUnwind": 11576,
-    "chatPollTail": 11604,
-    "chatPollTailBegin": 11604,
-    "chatPollTailEnd": 11682,
-    "chatPollTailUnwind": 11684,
-    "configSave": 11700,
-    "configSaveBegin": 11700,
-    "configSaveEnd": 11731,
-    "configSaveUnwind": 11760,
-    "register": 11832,
-    "registerBegin": 11832,
-    "registerEnd": 12273,
-    "registerUnwind": 12564,
-    "clientTick": 12273,
-    "clientTickEnd": 12282,
-    "unloadKey": 12282,
-    "unloadKeyBegin": 12282,
-    "unloadKeyEnd": 12515,
-    "unloadKeyUnwind": 12576
+    "header": 4764,
+    "headerBegin": 4764,
+    "headerEnd": 5171,
+    "headerUnwind": 5260,
+    "tabDraw": 5320,
+    "tabDrawBegin": 5320,
+    "tabDrawEnd": 5374,
+    "tabDrawUnwind": 5864,
+    "tabGlass": 5374,
+    "tabGlassBegin": 5374,
+    "tabGlassEnd": 5525,
+    "tabGlassUnwind": 5872,
+    "tabCallJava": 5525,
+    "tabCallJavaBegin": 5525,
+    "tabCallJavaEnd": 5813,
+    "tabCallJavaUnwind": 5880,
+    "gameActive": 4292,
+    "gameActiveBegin": 4292,
+    "gameActiveEnd": 4448,
+    "gameActiveUnwind": 4468,
+    "processEntry": 10892,
+    "processEntryBegin": 10892,
+    "processEntryEnd": 10912,
+    "processEntryUnwind": 10912,
+    "numberGetLock": 9288,
+    "numberRegisterLock": 9288,
+    "numberPopLock": 9293,
+    "numberLockBegin": 9301,
+    "numberLockEnd": 9414,
+    "numberLockUnwind": 9416,
+    "apiKeyReady": 9557,
+    "apiKeyReadyBegin": 9557,
+    "apiKeyReadyEnd": 9609,
+    "apiKeyReadyUnwind": 9612,
+    "apiUuidReady": 9616,
+    "apiUuidReadyBegin": 9616,
+    "apiUuidReadyEnd": 9637,
+    "apiUuidReadyUnwind": 9640,
+    "apiPingProxy": 9644,
+    "apiPingProxyBegin": 9644,
+    "apiPingProxyEnd": 9649,
+    "apiPingProxyUnwind": 9652,
+    "auroraPingUrl": 9510,
+    "hypixelHttp": 9700,
+    "hypixelHttpBegin": 9700,
+    "hypixelHttpEnd": 10501,
+    "hypixelHttpUnwind": 10504,
+    "apiDecodeComponent": 10640,
+    "apiDecodeComponentBegin": 10640,
+    "apiDecodeComponentEnd": 10773,
+    "apiDecodeComponentUnwind": 10776,
+    "apiRefreshFailures": 10780,
+    "apiRefreshFailuresBegin": 10780,
+    "apiRefreshFailuresEnd": 10865,
+    "apiRefreshFailuresUnwind": 10868,
+    "replayRdi": 5936,
+    "replayRdiBegin": 5936,
+    "replayRdiEnd": 6178,
+    "replayRdiUnwind": 6180,
+    "replayRbx": 6192,
+    "replayRbxBegin": 6192,
+    "replayRbxEnd": 6434,
+    "replayRbxUnwind": 6436,
+    "replayFrame": 6448,
+    "replayFrameBegin": 6448,
+    "replayFrameEnd": 6695,
+    "replayFrameUnwind": 6696,
+    "replayStats": 6785,
+    "replayStatsBegin": 6785,
+    "replayStatsEnd": 7976,
+    "replayStatsUnwind": 7976,
+    "replayStatsQueue": 8004,
+    "replayStatsQueueBegin": 8004,
+    "replayStatsQueueEnd": 8080,
+    "replayStatsQueueUnwind": 8080,
+    "replayStatsCleanup": 8092,
+    "replayStatsCleanupBegin": 8092,
+    "replayStatsCleanupEnd": 8141,
+    "replayStatsCleanupUnwind": 8144,
+    "replayStatsFrameCleanup": 8152,
+    "replayStatsFrameCleanupBegin": 8152,
+    "replayStatsFrameCleanupEnd": 8270,
+    "replayStatsFrameCleanupUnwind": 8272,
+    "replayDenickGate": 8420,
+    "replayDenickGateBegin": 8420,
+    "replayDenickGateEnd": 8651,
+    "replayDenickGateUnwind": 8652,
+    "replayNickName": 8664,
+    "replayNickNameBegin": 8664,
+    "replayNickNameEnd": 8900,
+    "replayNickNameUnwind": 8900,
+    "replayUuidCopy": 8912,
+    "replayUuidCopyBegin": 8912,
+    "replayUuidCopyEnd": 8930,
+    "replayUuidCopyUnwind": 8932,
+    "grayNumberRegister": 9077,
+    "grayNumberRegisterBegin": 9077,
+    "grayNumberRegisterEnd": 9097,
+    "grayNumberRegisterUnwind": 9100,
+    "grayStatsAllowed": 9104,
+    "grayStatsAllowedBegin": 9104,
+    "grayStatsAllowedEnd": 9124,
+    "grayStatsAllowedUnwind": 9124,
+    "grayLegacyLookup": 9128,
+    "grayLegacyLookupBegin": 9128,
+    "grayLegacyLookupEnd": 9148,
+    "grayLegacyLookupUnwind": 9148,
+    "grayLegacySuccess": 9152,
+    "grayLegacySuccessBegin": 9152,
+    "grayLegacySuccessEnd": 9172,
+    "grayLegacySuccessUnwind": 9172,
+    "graySkinRegister": 9176,
+    "graySkinRegisterBegin": 9176,
+    "graySkinRegisterEnd": 9196,
+    "graySkinRegisterUnwind": 9196,
+    "grayStatsProduce": 9200,
+    "grayStatsProduceBegin": 9200,
+    "grayStatsProduceEnd": 9221,
+    "grayStatsProduceUnwind": 9224,
+    "grayTagsProduce": 9228,
+    "grayTagsProduceBegin": 9228,
+    "grayTagsProduceEnd": 9249,
+    "grayTagsProduceUnwind": 9252,
+    "inputResolve": 11021,
+    "inputResolveBegin": 11021,
+    "inputResolveEnd": 11162,
+    "inputResolveUnwind": 12880,
+    "inputMaintain": 11162,
+    "inputMaintainBegin": 11162,
+    "inputMaintainEnd": 11710,
+    "inputMaintainUnwind": 12892,
+    "inputDetach": 11710,
+    "inputDetachBegin": 11710,
+    "inputDetachEnd": 12218,
+    "inputDetachUnwind": 12904,
+    "inputProc": 12218,
+    "inputProcBegin": 12218,
+    "inputProcEnd": 12692,
+    "inputProcUnwind": 12912,
+    "inputInitialize": 10988,
+    "inputInitializeBegin": 10988,
+    "inputInitializeEnd": 11021,
+    "inputInitializeUnwind": 12928,
+    "chatPollTail": 12956,
+    "chatPollTailBegin": 12956,
+    "chatPollTailEnd": 13034,
+    "chatPollTailUnwind": 13036,
+    "configSave": 13052,
+    "configSaveBegin": 13052,
+    "configSaveEnd": 13083,
+    "configSaveUnwind": 13112,
+    "tabStatsRead": 3664,
+    "tabStatsReadBegin": 3664,
+    "tabStatsReadEnd": 3771,
+    "tabStatsReadUnwind": 3772,
+    "tabStatsQueue": 3780,
+    "tabStatsQueueBegin": 3780,
+    "tabStatsQueueEnd": 3856,
+    "tabStatsQueueUnwind": 3856,
+    "tabStatsAge": 3868,
+    "tabStatsAgeBegin": 3868,
+    "tabStatsAgeEnd": 4145,
+    "tabStatsAgeUnwind": 4188,
+    "tabStatsTagAge": 4145,
+    "tabStatsTagAgeBegin": 4145,
+    "tabStatsTagAgeEnd": 4166,
+    "tabStatsTagAgeUnwind": 4188,
+    "tabStatsPingAge": 4166,
+    "tabStatsPingAgeBegin": 4166,
+    "tabStatsPingAgeEnd": 4187,
+    "tabStatsPingAgeUnwind": 4188,
+    "register": 13184,
+    "registerBegin": 13184,
+    "registerEnd": 13625,
+    "registerUnwind": 13888,
+    "clientTick": 13625,
+    "clientTickEnd": 13634,
+    "unloadKey": 13634,
+    "unloadKeyBegin": 13634,
+    "unloadKeyEnd": 13837,
+    "unloadKeyUnwind": 13900
   },
   "hooks": [
     {
       "callRva": 103048,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654445,
+      "bridgeTargetRva": 2945261,
       "callback": "plainLocal"
     },
     {
       "callRva": 103297,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654445,
+      "bridgeTargetRva": 2945261,
       "callback": "plainLocal"
     },
     {
       "callRva": 451746,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654400,
+      "bridgeTargetRva": 2945216,
       "callback": "plain"
     },
     {
       "callRva": 456112,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654429,
+      "bridgeTargetRva": 2945245,
       "callback": "plainDenick"
     },
     {
       "callRva": 440583,
       "originalTargetRva": 236608,
-      "bridgeTargetRva": 2654421,
+      "bridgeTargetRva": 2945237,
       "callback": "jsonTags"
     },
     {
       "callRva": 442498,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654413,
+      "bridgeTargetRva": 2945229,
       "callback": "plainTags"
     },
     {
       "callRva": 563512,
       "originalTargetRva": 236608,
-      "bridgeTargetRva": 2654437,
+      "bridgeTargetRva": 2945253,
       "callback": "jsonDenick"
     },
     {
       "callRva": 563519,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654429,
+      "bridgeTargetRva": 2945245,
       "callback": "plainDenick"
     },
     {
       "callRva": 563225,
       "originalTargetRva": 237376,
-      "bridgeTargetRva": 2654429,
+      "bridgeTargetRva": 2945245,
       "callback": "plainDenick"
     },
     {
       "callRva": 588065,
       "originalTargetRva": 572016,
-      "bridgeTargetRva": 2655042,
+      "bridgeTargetRva": 2945858,
       "callback": "prelayout"
     },
     {
       "callRva": 588703,
       "originalTargetRva": 581808,
-      "bridgeTargetRva": 2655070,
+      "bridgeTargetRva": 2945886,
       "callback": "render"
     },
     {
       "callRva": 439501,
       "originalTargetRva": 428880,
-      "bridgeTargetRva": 2654368,
+      "bridgeTargetRva": 2945184,
       "callback": "seraphPrefix"
     },
     {
       "callRva": 441133,
       "originalTargetRva": 428880,
-      "bridgeTargetRva": 2654368,
+      "bridgeTargetRva": 2945184,
       "callback": "seraphPrefix"
     },
     {
       "callRva": 558500,
       "originalTargetRva": 773952,
-      "bridgeTargetRva": 2656232,
+      "bridgeTargetRva": 2947048,
       "callback": "denicker"
     },
     {
       "callRva": 82045,
       "originalTargetRva": 571728,
-      "bridgeTargetRva": 2657804,
+      "bridgeTargetRva": 2949216,
       "callback": "matchStart"
     },
     {
       "callRva": 100063,
       "originalTargetRva": 76688,
-      "bridgeTargetRva": 2657896,
+      "bridgeTargetRva": 2949316,
       "callback": "gameActive"
     },
     {
       "callRva": 394333,
       "originalTargetRva": 389664,
-      "bridgeTargetRva": 2658096,
+      "bridgeTargetRva": 2949524,
       "callback": "columnCatalog"
     },
     {
       "callRva": 560392,
       "originalTargetRva": 487488,
-      "bridgeTargetRva": 2659709,
+      "bridgeTargetRva": 2951809,
       "callback": "replayStats"
     },
     {
       "callRva": 559818,
       "originalTargetRva": 28864,
-      "bridgeTargetRva": 2661832,
+      "bridgeTargetRva": 2953936,
       "callback": "replayUuidCopy"
     },
     {
       "callRva": 775786,
       "originalTargetRva": 1202295,
-      "bridgeTargetRva": 2662208,
+      "bridgeTargetRva": 2954312,
       "callback": "numberGetLock"
     },
     {
       "callRva": 778551,
       "originalTargetRva": 1202295,
-      "bridgeTargetRva": 2662208,
+      "bridgeTargetRva": 2954312,
       "callback": "numberRegisterLock"
     },
     {
       "callRva": 780439,
       "originalTargetRva": 1202295,
-      "bridgeTargetRva": 2662213,
+      "bridgeTargetRva": 2954317,
       "callback": "numberPopLock"
     },
     {
       "callRva": 665804,
       "originalTargetRva": 629872,
-      "bridgeTargetRva": 2662564,
+      "bridgeTargetRva": 2954668,
       "callback": "apiPingProxy"
     },
     {
       "callRva": 614232,
       "originalTargetRva": 193344,
-      "bridgeTargetRva": 2662620,
+      "bridgeTargetRva": 2954724,
       "callback": "hypixelHttp"
     },
     {
       "callRva": 616512,
       "originalTargetRva": 193344,
-      "bridgeTargetRva": 2662620,
+      "bridgeTargetRva": 2954724,
       "callback": "hypixelHttp"
     },
     {
       "callRva": 726708,
       "originalTargetRva": 193344,
-      "bridgeTargetRva": 2662620,
+      "bridgeTargetRva": 2954724,
       "callback": "hypixelHttp"
     },
     {
       "callRva": 661157,
       "originalTargetRva": 705648,
-      "bridgeTargetRva": 2663700,
+      "bridgeTargetRva": 2955804,
       "callback": "apiRefreshFailures"
     },
     {
       "callRva": 106949,
       "originalTargetRva": 243328,
-      "bridgeTargetRva": 2665908,
+      "bridgeTargetRva": 2958076,
       "callback": "configSave"
     },
     {
       "callRva": 558126,
       "originalTargetRva": 778384,
-      "bridgeTargetRva": 2661997,
+      "bridgeTargetRva": 2954101,
       "callback": "grayNumberRegister"
     },
     {
       "callRva": 560465,
       "originalTargetRva": 636784,
-      "bridgeTargetRva": 2662024,
+      "bridgeTargetRva": 2954128,
       "callback": "grayStatsAllowed"
     },
     {
       "callRva": 563280,
       "originalTargetRva": 708240,
-      "bridgeTargetRva": 2662048,
+      "bridgeTargetRva": 2954152,
       "callback": "grayLegacyLookup"
     },
     {
       "callRva": 562424,
       "originalTargetRva": 707584,
-      "bridgeTargetRva": 2662072,
+      "bridgeTargetRva": 2954176,
       "callback": "grayLegacySuccess"
     },
     {
       "callRva": 558188,
       "originalTargetRva": 695744,
-      "bridgeTargetRva": 2662096,
+      "bridgeTargetRva": 2954200,
       "callback": "graySkinRegister"
     },
     {
       "callRva": 558642,
       "originalTargetRva": 443040,
-      "bridgeTargetRva": 2662120,
+      "bridgeTargetRva": 2954224,
       "callback": "grayStatsProduce"
     },
     {
       "callRva": 559915,
       "originalTargetRva": 443040,
-      "bridgeTargetRva": 2662120,
+      "bridgeTargetRva": 2954224,
       "callback": "grayStatsProduce"
     },
     {
       "callRva": 560965,
       "originalTargetRva": 443040,
-      "bridgeTargetRva": 2662120,
+      "bridgeTargetRva": 2954224,
       "callback": "grayStatsProduce"
     },
     {
       "callRva": 569791,
       "originalTargetRva": 443040,
-      "bridgeTargetRva": 2662120,
+      "bridgeTargetRva": 2954224,
       "callback": "grayStatsProduce"
     },
     {
       "callRva": 560011,
       "originalTargetRva": 435744,
-      "bridgeTargetRva": 2662148,
+      "bridgeTargetRva": 2954252,
       "callback": "grayTagsProduce"
     },
     {
       "callRva": 561469,
       "originalTargetRva": 435744,
-      "bridgeTargetRva": 2662148,
+      "bridgeTargetRva": 2954252,
       "callback": "grayTagsProduce"
     },
     {
       "callRva": 570038,
       "originalTargetRva": 435744,
-      "bridgeTargetRva": 2662148,
+      "bridgeTargetRva": 2954252,
       "callback": "grayTagsProduce"
+    },
+    {
+      "callRva": 560747,
+      "originalTargetRva": 634816,
+      "bridgeTargetRva": 2948688,
+      "callback": "tabStatsRead"
+    },
+    {
+      "callRva": 653978,
+      "originalTargetRva": 638016,
+      "bridgeTargetRva": 2948892,
+      "callback": "tabStatsAge"
+    },
+    {
+      "callRva": 654006,
+      "originalTargetRva": 638800,
+      "bridgeTargetRva": 2949169,
+      "callback": "tabStatsTagAge"
+    },
+    {
+      "callRva": 654030,
+      "originalTargetRva": 639104,
+      "bridgeTargetRva": 2949190,
+      "callback": "tabStatsPingAge"
     },
     {
       "callRva": 71804,
       "originalTargetRva": null,
-      "bridgeTargetRva": 2666040,
+      "bridgeTargetRva": 2958208,
       "callback": "registerClientTick"
     },
     {
       "callRva": 86533,
       "originalTargetRva": null,
-      "bridgeTargetRva": 2666490,
+      "bridgeTargetRva": 2958658,
       "callback": "stopClientPumpBeforeUnload"
     }
   ],
@@ -475,538 +531,616 @@
   "bridgeRuntimeFunctions": [
     {
       "name": "output",
-      "begin": 2654453,
-      "end": 2654713,
-      "unwind": 2656152
+      "begin": 2945269,
+      "end": 2945529,
+      "unwind": 2946968
     },
     {
       "name": "invoke",
-      "begin": 2654726,
-      "end": 2654925,
-      "unwind": 2656168
+      "begin": 2945542,
+      "end": 2945741,
+      "unwind": 2946984
     },
     {
       "name": "string",
-      "begin": 2654925,
-      "end": 2655042,
-      "unwind": 2656184
+      "begin": 2945741,
+      "end": 2945858,
+      "unwind": 2947000
     },
     {
       "name": "layout",
-      "begin": 2655042,
-      "end": 2655070,
-      "unwind": 2656196
+      "begin": 2945858,
+      "end": 2945886,
+      "unwind": 2947012
     },
     {
       "name": "render",
-      "begin": 2655070,
-      "end": 2655969,
-      "unwind": 2656212
+      "begin": 2945886,
+      "end": 2946785,
+      "unwind": 2947028
     },
     {
       "name": "denicker",
-      "begin": 2656232,
-      "end": 2657405,
-      "unwind": 2657532
+      "begin": 2947048,
+      "end": 2948221,
+      "unwind": 2948348
     },
     {
       "name": "metrics",
-      "begin": 2657556,
-      "end": 2657728,
-      "unwind": 2657792
+      "begin": 2948372,
+      "end": 2948544,
+      "unwind": 2948608
     },
     {
       "name": "match",
-      "begin": 2657804,
-      "end": 2657858,
-      "unwind": 2657884
+      "begin": 2949216,
+      "end": 2949278,
+      "unwind": 2949304
     },
     {
       "name": "column",
-      "begin": 2658096,
-      "end": 2658156,
-      "unwind": 2658156
+      "begin": 2949524,
+      "end": 2949584,
+      "unwind": 2949584
     },
     {
       "name": "header",
-      "begin": 2658364,
-      "end": 2658720,
-      "unwind": 2658800
+      "begin": 2949788,
+      "end": 2950195,
+      "unwind": 2950284
     },
     {
       "name": "replayRdi",
-      "begin": 2658860,
-      "end": 2659102,
-      "unwind": 2659104
+      "begin": 2950960,
+      "end": 2951202,
+      "unwind": 2951204
     },
     {
       "name": "replayRbx",
-      "begin": 2659116,
-      "end": 2659358,
-      "unwind": 2659360
+      "begin": 2951216,
+      "end": 2951458,
+      "unwind": 2951460
     },
     {
       "name": "replayFrame",
-      "begin": 2659372,
-      "end": 2659619,
-      "unwind": 2659620
+      "begin": 2951472,
+      "end": 2951719,
+      "unwind": 2951720
     },
     {
       "name": "replayStats",
-      "begin": 2659709,
-      "end": 2660900,
-      "unwind": 2660900
+      "begin": 2951809,
+      "end": 2953000,
+      "unwind": 2953000
     },
     {
       "name": "replayStatsQueue",
-      "begin": 2660928,
-      "end": 2661004,
-      "unwind": 2661004
+      "begin": 2953028,
+      "end": 2953104,
+      "unwind": 2953104
     },
     {
       "name": "replayStatsCleanup",
-      "begin": 2661016,
-      "end": 2661065,
-      "unwind": 2661068
+      "begin": 2953116,
+      "end": 2953165,
+      "unwind": 2953168
     },
     {
       "name": "replayStatsFrameCleanup",
-      "begin": 2661076,
-      "end": 2661194,
-      "unwind": 2661196
+      "begin": 2953176,
+      "end": 2953294,
+      "unwind": 2953296
     },
     {
       "name": "replayDenickGate",
-      "begin": 2661340,
-      "end": 2661571,
-      "unwind": 2661572
+      "begin": 2953444,
+      "end": 2953675,
+      "unwind": 2953676
     },
     {
       "name": "replayNickName",
-      "begin": 2661584,
-      "end": 2661820,
-      "unwind": 2661820
+      "begin": 2953688,
+      "end": 2953924,
+      "unwind": 2953924
     },
     {
       "name": "replayUuidCopy",
-      "begin": 2661832,
-      "end": 2661850,
-      "unwind": 2661852
+      "begin": 2953936,
+      "end": 2953954,
+      "unwind": 2953956
     },
     {
       "name": "numberLock",
-      "begin": 2662221,
-      "end": 2662334,
-      "unwind": 2662336
+      "begin": 2954325,
+      "end": 2954438,
+      "unwind": 2954440
     },
     {
       "name": "apiKeyReady",
-      "begin": 2662477,
-      "end": 2662529,
-      "unwind": 2662532
+      "begin": 2954581,
+      "end": 2954633,
+      "unwind": 2954636
     },
     {
       "name": "apiUuidReady",
-      "begin": 2662536,
-      "end": 2662557,
-      "unwind": 2662560
+      "begin": 2954640,
+      "end": 2954661,
+      "unwind": 2954664
     },
     {
       "name": "apiPingProxy",
-      "begin": 2662564,
-      "end": 2662569,
-      "unwind": 2662572
+      "begin": 2954668,
+      "end": 2954673,
+      "unwind": 2954676
     },
     {
       "name": "hypixelHttp",
-      "begin": 2662620,
-      "end": 2663421,
-      "unwind": 2663424
+      "begin": 2954724,
+      "end": 2955525,
+      "unwind": 2955528
     },
     {
       "name": "apiDecodeComponent",
-      "begin": 2663560,
-      "end": 2663693,
-      "unwind": 2663696
+      "begin": 2955664,
+      "end": 2955797,
+      "unwind": 2955800
     },
     {
       "name": "apiRefreshFailures",
-      "begin": 2663700,
-      "end": 2663785,
-      "unwind": 2663788
+      "begin": 2955804,
+      "end": 2955889,
+      "unwind": 2955892
     },
     {
       "name": "processEntry",
-      "begin": 2663812,
-      "end": 2663832,
-      "unwind": 2663832
+      "begin": 2955916,
+      "end": 2955936,
+      "unwind": 2955936
     },
     {
       "name": "gameActive",
-      "begin": 2657896,
-      "end": 2658042,
-      "unwind": 2658064
+      "begin": 2949316,
+      "end": 2949472,
+      "unwind": 2949492
     },
     {
       "name": "inputResolve",
-      "begin": 2663941,
-      "end": 2664082,
-      "unwind": 2665736
+      "begin": 2956045,
+      "end": 2956186,
+      "unwind": 2957904
     },
     {
       "name": "inputMaintain",
-      "begin": 2664082,
-      "end": 2664617,
-      "unwind": 2665748
+      "begin": 2956186,
+      "end": 2956734,
+      "unwind": 2957916
     },
     {
       "name": "inputDetach",
-      "begin": 2664617,
-      "end": 2665115,
-      "unwind": 2665760
+      "begin": 2956734,
+      "end": 2957242,
+      "unwind": 2957928
     },
     {
       "name": "inputProc",
-      "begin": 2665115,
-      "end": 2665547,
-      "unwind": 2665768
+      "begin": 2957242,
+      "end": 2957716,
+      "unwind": 2957936
     },
     {
       "name": "inputInitialize",
-      "begin": 2663908,
-      "end": 2663941,
-      "unwind": 2665784
+      "begin": 2956012,
+      "end": 2956045,
+      "unwind": 2957952
     },
     {
       "name": "chatPollTail",
-      "begin": 2665812,
-      "end": 2665890,
-      "unwind": 2665892
+      "begin": 2957980,
+      "end": 2958058,
+      "unwind": 2958060
     },
     {
       "name": "configSave",
-      "begin": 2665908,
-      "end": 2665939,
-      "unwind": 2665968
+      "begin": 2958076,
+      "end": 2958107,
+      "unwind": 2958136
     },
     {
       "name": "grayNumberRegister",
-      "begin": 2661997,
-      "end": 2662017,
-      "unwind": 2662020
+      "begin": 2954101,
+      "end": 2954121,
+      "unwind": 2954124
     },
     {
       "name": "grayStatsAllowed",
-      "begin": 2662024,
-      "end": 2662044,
-      "unwind": 2662044
+      "begin": 2954128,
+      "end": 2954148,
+      "unwind": 2954148
     },
     {
       "name": "grayLegacyLookup",
-      "begin": 2662048,
-      "end": 2662068,
-      "unwind": 2662068
+      "begin": 2954152,
+      "end": 2954172,
+      "unwind": 2954172
     },
     {
       "name": "grayLegacySuccess",
-      "begin": 2662072,
-      "end": 2662092,
-      "unwind": 2662092
+      "begin": 2954176,
+      "end": 2954196,
+      "unwind": 2954196
     },
     {
       "name": "graySkinRegister",
-      "begin": 2662096,
-      "end": 2662116,
-      "unwind": 2662116
+      "begin": 2954200,
+      "end": 2954220,
+      "unwind": 2954220
     },
     {
       "name": "grayStatsProduce",
-      "begin": 2662120,
-      "end": 2662141,
-      "unwind": 2662144
+      "begin": 2954224,
+      "end": 2954245,
+      "unwind": 2954248
     },
     {
       "name": "grayTagsProduce",
-      "begin": 2662148,
-      "end": 2662169,
-      "unwind": 2662172
+      "begin": 2954252,
+      "end": 2954273,
+      "unwind": 2954276
+    },
+    {
+      "name": "tabDraw",
+      "begin": 2950344,
+      "end": 2950398,
+      "unwind": 2950888
+    },
+    {
+      "name": "tabGlass",
+      "begin": 2950398,
+      "end": 2950549,
+      "unwind": 2950896
+    },
+    {
+      "name": "tabCallJava",
+      "begin": 2950549,
+      "end": 2950837,
+      "unwind": 2950904
+    },
+    {
+      "name": "tabStatsRead",
+      "begin": 2948688,
+      "end": 2948795,
+      "unwind": 2948796
+    },
+    {
+      "name": "tabStatsQueue",
+      "begin": 2948804,
+      "end": 2948880,
+      "unwind": 2948880
+    },
+    {
+      "name": "tabStatsAge",
+      "begin": 2948892,
+      "end": 2949169,
+      "unwind": 2949212
+    },
+    {
+      "name": "tabStatsTagAge",
+      "begin": 2949169,
+      "end": 2949190,
+      "unwind": 2949212
+    },
+    {
+      "name": "tabStatsPingAge",
+      "begin": 2949190,
+      "end": 2949211,
+      "unwind": 2949212
     },
     {
       "name": "register",
-      "begin": 2666040,
-      "end": 2666481,
-      "unwind": 2666772
+      "begin": 2958208,
+      "end": 2958649,
+      "unwind": 2958912
     },
     {
       "name": "unloadKey",
-      "begin": 2666490,
-      "end": 2666723,
-      "unwind": 2666784
+      "begin": 2958658,
+      "end": 2958861,
+      "unwind": 2958924
     }
   ],
   "runtimeFunctionTable": {
-    "rva": 2666800,
-    "size": 46080,
-    "count": 3840
+    "rva": 2958944,
+    "size": 46176,
+    "count": 3848
   },
   "patches": [
     {
+      "offset": 116748,
+      "before": "e88fd20100",
+      "after": "b801000000",
+      "reason": "Suppress in-game welcome toast"
+    },
+    {
       "offset": 312,
       "before": "106a1200",
-      "after": "84a52800",
+      "after": "8c1a2d00",
       "reason": "Skip CRT worker destructors only while the entire process is terminating"
     },
     {
       "offset": 99976,
       "before": "e8b30c0200",
-      "after": "e860ee2600",
+      "after": "e8605e2b00",
       "reason": "Compatibility JNI plainLocal"
     },
     {
       "offset": 100225,
       "before": "e8ba0b0200",
-      "after": "e867ed2600",
+      "after": "e8675d2b00",
       "reason": "Compatibility JNI plainLocal"
     },
     {
       "offset": 448674,
       "before": "e899bafcff",
-      "after": "e8199c2100",
+      "after": "e8190c2600",
       "reason": "Compatibility JNI plain"
     },
     {
       "offset": 453040,
       "before": "e88ba9fcff",
-      "after": "e8288b2100",
+      "after": "e828fb2500",
       "reason": "Compatibility JNI plainDenick"
     },
     {
       "offset": 437511,
       "before": "e834e3fcff",
-      "after": "e8c9c72100",
+      "after": "e8c9372600",
       "reason": "Compatibility JNI jsonTags"
     },
     {
       "offset": 439426,
       "before": "e8b9defcff",
-      "after": "e846c02100",
+      "after": "e846302600",
       "reason": "Compatibility JNI plainTags"
     },
     {
       "offset": 560440,
       "before": "e80303fbff",
-      "after": "e8a8e71f00",
+      "after": "e8a8572400",
       "reason": "Compatibility JNI jsonDenick"
     },
     {
       "offset": 560447,
       "before": "e8fc05fbff",
-      "after": "e899e71f00",
+      "after": "e899572400",
       "reason": "Compatibility JNI plainDenick"
     },
     {
       "offset": 560153,
       "before": "e82207fbff",
-      "after": "e8bfe81f00",
+      "after": "e8bf582400",
       "reason": "Compatibility JNI plainDenick"
     },
     {
       "offset": 584993,
       "before": "e84ac1ffff",
-      "after": "e81c8a1f00",
+      "after": "e81cfa2300",
       "reason": "Compatibility JNI prelayout"
     },
     {
       "offset": 585631,
       "before": "e80ce5ffff",
-      "after": "e8ba871f00",
+      "after": "e8baf72300",
       "reason": "Compatibility JNI render"
     },
     {
       "offset": 436429,
       "before": "e87ed6ffff",
-      "after": "e8cecb2100",
+      "after": "e8ce3b2600",
       "reason": "Compatibility JNI seraphPrefix"
     },
     {
       "offset": 438061,
       "before": "e81ed0ffff",
-      "after": "e86ec52100",
+      "after": "e86e352600",
       "reason": "Compatibility JNI seraphPrefix"
     },
     {
       "offset": 555428,
       "before": "e897490300",
-      "after": "e83f022000",
+      "after": "e83f722400",
       "reason": "Compatibility JNI denicker"
     },
     {
       "offset": 78973,
       "before": "e8ce780700",
-      "after": "e88a4d2700",
+      "after": "e8debf2b00",
       "reason": "Compatibility JNI matchStart"
     },
     {
       "offset": 96991,
       "before": "e8aca4ffff",
-      "after": "e884072700",
+      "after": "e8e0792b00",
       "reason": "Compatibility JNI gameActive"
     },
     {
       "offset": 391261,
       "before": "e8beedffff",
-      "after": "e8ce8a2200",
+      "after": "e832fd2600",
       "reason": "Compatibility JNI columnCatalog"
     },
     {
       "offset": 557320,
       "before": "e833e3feff",
-      "after": "e870082000",
+      "after": "e8747d2400",
       "reason": "Compatibility JNI replayStats"
     },
     {
       "offset": 556746,
       "before": "e8f1e5f7ff",
-      "after": "e8f9122000",
+      "after": "e801882400",
       "reason": "Compatibility JNI replayUuidCopy"
     },
     {
       "offset": 772714,
       "before": "e808820600",
-      "after": "e8d1c81c00",
+      "after": "e8d93d2100",
       "reason": "Compatibility JNI numberGetLock"
     },
     {
       "offset": 775479,
       "before": "e83b770600",
-      "after": "e804be1c00",
+      "after": "e80c332100",
       "reason": "Compatibility JNI numberRegisterLock"
     },
     {
       "offset": 777367,
       "before": "e8db6f0600",
-      "after": "e8a9b61c00",
+      "after": "e8b12b2100",
       "reason": "Compatibility JNI numberPopLock"
     },
     {
       "offset": 662732,
       "before": "e89f73ffff",
-      "after": "e8d3771e00",
+      "after": "e8dbec2200",
       "reason": "Compatibility JNI apiPingProxy"
     },
     {
       "offset": 611160,
       "before": "e8e393f9ff",
-      "after": "e87f411f00",
+      "after": "e887b62300",
       "reason": "Compatibility JNI hypixelHttp"
     },
     {
       "offset": 613440,
       "before": "e8fb8af9ff",
-      "after": "e897381f00",
+      "after": "e89fad2300",
       "reason": "Compatibility JNI hypixelHttp"
     },
     {
       "offset": 723636,
       "before": "e887dcf7ff",
-      "after": "e8238a1d00",
+      "after": "e82bff2100",
       "reason": "Compatibility JNI hypixelHttp"
     },
     {
       "offset": 658085,
       "before": "e8c6ad0000",
-      "after": "e86a8e1e00",
+      "after": "e872032300",
       "reason": "Compatibility JNI apiRefreshFailures"
     },
     {
       "offset": 103877,
       "before": "e8b6140200",
-      "after": "e8ea0b2700",
+      "after": "e832812b00",
       "reason": "Compatibility JNI configSave"
     },
     {
       "offset": 555054,
       "before": "e85d5c0300",
-      "after": "e83a1a2000",
+      "after": "e8428f2400",
       "reason": "Compatibility JNI grayNumberRegister"
     },
     {
       "offset": 557393,
       "before": "e81a2a0100",
-      "after": "e832112000",
+      "after": "e83a862400",
       "reason": "Compatibility JNI grayStatsAllowed"
     },
     {
       "offset": 560208,
       "before": "e83b360200",
-      "after": "e84b062000",
+      "after": "e8537b2400",
       "reason": "Compatibility JNI grayLegacyLookup"
     },
     {
       "offset": 559352,
       "before": "e803370200",
-      "after": "e8bb092000",
+      "after": "e8c37e2400",
       "reason": "Compatibility JNI grayLegacySuccess"
     },
     {
       "offset": 555116,
       "before": "e84f190200",
-      "after": "e85f1a2000",
+      "after": "e8678f2400",
       "reason": "Compatibility JNI graySkinRegister"
     },
     {
       "offset": 555570,
       "before": "e8693cfeff",
-      "after": "e8b1182000",
+      "after": "e8b98d2400",
       "reason": "Compatibility JNI grayStatsProduce"
     },
     {
       "offset": 556843,
       "before": "e87037feff",
-      "after": "e8b8132000",
+      "after": "e8c0882400",
       "reason": "Compatibility JNI grayStatsProduce"
     },
     {
       "offset": 557893,
       "before": "e85633feff",
-      "after": "e89e0f2000",
+      "after": "e8a6842400",
       "reason": "Compatibility JNI grayStatsProduce"
     },
     {
       "offset": 566719,
       "before": "e8dc10feff",
-      "after": "e824ed1f00",
+      "after": "e82c622400",
       "reason": "Compatibility JNI grayStatsProduce"
     },
     {
       "offset": 556939,
       "before": "e8901afeff",
-      "after": "e874132000",
+      "after": "e87c882400",
       "reason": "Compatibility JNI grayTagsProduce"
     },
     {
       "offset": 558397,
       "before": "e8de14feff",
-      "after": "e8c20d2000",
+      "after": "e8ca822400",
       "reason": "Compatibility JNI grayTagsProduce"
     },
     {
       "offset": 566966,
       "before": "e865f3fdff",
-      "after": "e849ec1f00",
+      "after": "e851612400",
       "reason": "Compatibility JNI grayTagsProduce"
+    },
+    {
+      "offset": 557675,
+      "before": "e850210100",
+      "after": "e8e06f2400",
+      "reason": "Ordinary Tab stats tabStatsRead"
+    },
+    {
+      "offset": 650906,
+      "before": "e8a1c1ffff",
+      "after": "e87d042300",
+      "reason": "Ordinary Tab stats tabStatsAge"
+    },
+    {
+      "offset": 650934,
+      "before": "e895c4ffff",
+      "after": "e876052300",
+      "reason": "Ordinary Tab stats tabStatsTagAge"
+    },
+    {
+      "offset": 650958,
+      "before": "e8adc5ffff",
+      "after": "e873052300",
+      "reason": "Ordinary Tab stats tabStatsPingAge"
     },
     {
       "offset": 68732,
       "before": "ff90b8060000",
-      "after": "e8b795270090",
+      "after": "e8ff0a2c0090",
       "reason": "Extend active NewChat native registration with client heartbeat"
     },
     {
       "offset": 83461,
       "before": "ff1535d41100",
-      "after": "e8f05d270090",
-      "reason": "Require client-authorized unload request before stopping callbacks; never read system-wide End state"
+      "after": "e838d32b0090",
+      "reason": "Detach overlay input after a client-authorized stop and keep JNI code mapped until process exit"
     },
     {
       "offset": 104870,
@@ -1023,31 +1157,31 @@
     {
       "offset": 103697,
       "before": "380546481600",
-      "after": "e816f1260090",
+      "after": "e81a662b0090",
       "reason": "Allow observed Replay sidebar only at overlay enabled predicate"
     },
     {
       "offset": 105392,
       "before": "803da641160000",
-      "after": "e877ea26009090",
+      "after": "e87b5f2b009090",
       "reason": "Allow observed Replay sidebar only at overlay modelCache predicate"
     },
     {
       "offset": 129455,
       "before": "803da7e3150000",
-      "after": "e8788d26009090",
+      "after": "e87c022b009090",
       "reason": "Allow observed Replay sidebar only at overlay render predicate"
     },
     {
       "offset": 117433,
       "before": "803d9d12160000",
-      "after": "e86ebd26009090",
+      "after": "e872322b009090",
       "reason": "Allow observed Replay sidebar only at overlay fallbackRender predicate"
     },
     {
       "offset": 554378,
       "before": "4584e40f853a0b000083fb010f85310b0000",
-      "after": "e84d1a20000f84380b000090909090909090",
+      "after": "e8558f24000f84380b000090909090909090",
       "reason": "Admit cached verified Replay Nicks to existing Denicker branch without changing actor identity"
     },
     {
@@ -1107,19 +1241,19 @@
     {
       "offset": 626968,
       "before": "488d1529ee0a00",
-      "after": "488d15ff021f00",
+      "after": "488d1507782300",
       "reason": "Use the public Aurora Ping endpoint; retain UUID encoding, background worker, parser and cache"
     },
     {
       "offset": 610575,
       "before": "483971100f84dd050000",
-      "after": "e839431f0084c074e390",
+      "after": "e841b8230084c074e390",
       "reason": "Require current nonempty direct key and reject blank copied key; never implicitly choose proxy"
     },
     {
       "offset": 612432,
       "before": "803dfd8e0e0000750c48837b100074054532f6eb0341b601",
-      "after": "e8333c1f0084c00f84010900009090909090909090909090",
+      "after": "e83bb1230084c00f84010900009090909090909090909090",
       "reason": "Require explicit proxy or current nonblank direct key before UUID stats retrieval"
     },
     {
@@ -1149,31 +1283,55 @@
     {
       "offset": 585287,
       "before": "ff9038050000",
-      "after": "e8f0951f0090",
+      "after": "e85008240090",
       "reason": "Localize allowlisted Overlay header before measurement"
     },
     {
       "offset": 585435,
       "before": "ff9038050000",
-      "after": "e85c951f0090",
+      "after": "e8bc07240090",
       "reason": "Localize allowlisted Overlay header before drawing"
+    },
+    {
+      "offset": 576266,
+      "before": "e831210000",
+      "after": "e8b92d2400",
+      "reason": "Restore transform after common Tab drawing"
+    },
+    {
+      "offset": 585152,
+      "before": "e8abc6f7ff",
+      "after": "e8390b2400",
+      "reason": "Replace the native Tab backdrop with Liquid Glass"
+    },
+    {
+      "offset": 569210,
+      "before": "7e0d",
+      "after": "eb0d",
+      "reason": "Retain full width of enabled Tab columns"
+    },
+    {
+      "offset": 569303,
+      "before": "7e15",
+      "after": "eb15",
+      "reason": "Retain full height of native Tab content"
     },
     {
       "offset": 55664,
       "before": "4883ec28ff15f63b1200",
-      "after": "e91dc127009090909090",
+      "after": "e925362c009090909090",
       "reason": "Bind input subclass once per verified window lifetime; never reacquire an external chain"
     },
     {
       "offset": 67792,
       "before": "4883ec28e867f8ffff",
-      "after": "e90f91270090909090",
+      "after": "e917062c0090909090",
       "reason": "Bind input subclass once per verified window lifetime; never reacquire an external chain"
     },
     {
       "offset": 49950,
       "before": "8b442440ffc0",
-      "after": "e931de270090",
+      "after": "e979532c0090",
       "reason": "Stop only after the unchanged consumer would ignore every remaining history row"
     },
     {
@@ -1184,59 +1342,59 @@
     },
     {
       "offset": 352,
-      "before": "00802800",
-      "after": "00802900",
+      "before": "00f02c00",
+      "after": "00702e00",
       "reason": "Compatibility image size"
     },
     {
       "offset": 300,
       "before": "00041300",
-      "after": "00ea1300",
+      "after": "00f01300",
       "reason": "Compatibility code size"
     },
     {
       "offset": 304,
-      "before": "001a1500",
-      "after": "001c1500",
+      "before": "00861900",
+      "after": "00081a00",
       "reason": "Compatibility state size"
     },
     {
       "offset": 432,
       "before": "00101800e4b10000",
-      "after": "30b1280000b40000",
+      "after": "60262d0060b40000",
       "reason": "Merged compatibility unwind table"
     },
     {
       "offset": 816,
       "before": "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "after": "2e61646e636f646530e500000080280000e600000004280000000000000000000000000020000060",
+      "after": "2e61646e636f6465c0ea000000f02c0000ec000000702c0000000000000000000000000020000060",
       "reason": "Read-execute compatibility bridge header"
     },
     {
       "offset": 856,
       "before": "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "after": "2e61646e7374617400010000007029000002000000ea2800000000000000000000000000400000c0",
+      "after": "2e61646e737461744081000000e02d0000820000005c2d00000000000000000000000000400000c0",
       "reason": "Read-write non-executable heartbeat header"
     },
     {
       "offset": 360,
-      "before": "359a2800",
-      "after": "aa162900",
+      "before": "28842c00",
+      "after": "8f822e00",
       "reason": "PE checksum"
     }
   ],
   "runtime_metadata": {
     "peHeaderOffset": 272,
-    "imageSize": 2719744,
-    "markerRva": 2654208,
+    "imageSize": 3043328,
+    "markerRva": 2945024,
     "marker": 3544405810745328705,
     "signatures": [
       {
         "rva": 71804,
-        "bytes": "e8b795270090"
+        "bytes": "e8ff0a2c0090"
       },
       {
-        "rva": 2715648,
+        "rva": 3006464,
         "bytes": "41444e5354303031"
       }
     ],
@@ -1273,11 +1431,11 @@
         "width": 1
       },
       {
-        "rva": 2715656,
+        "rva": 3006472,
         "width": 4
       }
     ],
-    "heartbeatRva": 2715664,
+    "heartbeatRva": 3006480,
     "heartbeatWidth": 8
   },
   "legacyAnticheat": {
@@ -1313,9 +1471,9 @@
     {
       "profile": "vanilla",
       "predicateRva": 106769,
-      "bridgeTargetRva": 2658860,
+      "bridgeTargetRva": 2950960,
       "before": "380546481600",
-      "after": "e816f1260090",
+      "after": "e81a662b0090",
       "callback": "replayRdi",
       "purpose": "enabled",
       "nativeEligibilityRva": 1567069,
@@ -1325,9 +1483,9 @@
     {
       "profile": "vanilla",
       "predicateRva": 108464,
-      "bridgeTargetRva": 2658860,
+      "bridgeTargetRva": 2950960,
       "before": "803da641160000",
-      "after": "e877ea26009090",
+      "after": "e87b5f2b009090",
       "callback": "replayRdi",
       "purpose": "modelCache",
       "nativeEligibilityRva": 1567069,
@@ -1337,9 +1495,9 @@
     {
       "profile": "vanilla",
       "predicateRva": 132527,
-      "bridgeTargetRva": 2659116,
+      "bridgeTargetRva": 2951216,
       "before": "803da7e3150000",
-      "after": "e8788d26009090",
+      "after": "e87c022b009090",
       "callback": "replayRbx",
       "purpose": "render",
       "nativeEligibilityRva": 1567069,
@@ -1349,9 +1507,9 @@
     {
       "profile": "vanilla",
       "predicateRva": 120505,
-      "bridgeTargetRva": 2659372,
+      "bridgeTargetRva": 2951472,
       "before": "803d9d12160000",
-      "after": "e86ebd26009090",
+      "after": "e872322b009090",
       "callback": "replayFrame",
       "purpose": "fallbackRender",
       "nativeEligibilityRva": 1567069,
@@ -1363,7 +1521,7 @@
     "profile": "vanilla",
     "callRva": 560392,
     "originalTargetRva": 487488,
-    "bridgeTargetRva": 2659709,
+    "bridgeTargetRva": 2951809,
     "guardedBlockRva": 560333,
     "guardedBlockSize": 82,
     "guardedBlockSha256": "1766e7318c13a731209018941c2f48012bea4d1ee57054ff611795d1df20843f",
@@ -1394,12 +1552,12 @@
     "profile": "vanilla",
     "gateRva": 557450,
     "before": "4584e40f853a0b000083fb010f85310b0000",
-    "after": "e84d1a20000f84380b000090909090909090",
-    "bridgeTargetRva": 2661340,
+    "after": "e8558f24000f84380b000090909090909090",
+    "bridgeTargetRva": 2953444,
     "skipRva": 560333,
     "fallthroughRva": 557468,
     "uuidCopyCallRva": 559818,
-    "uuidCopyTargetRva": 2661832,
+    "uuidCopyTargetRva": 2953936,
     "callbackOwner": "AdninGui4",
     "callback": "nativeReplayIsNick",
     "descriptor": "(Ljava/lang/String;)I",
@@ -1416,7 +1574,7 @@
       "callRva": 775786,
       "originalTargetRva": 1202295,
       "callback": "numberGetLock",
-      "bridgeTargetRva": 2662208,
+      "bridgeTargetRva": 2954312,
       "branchRva": 775793,
       "before": "0f8505030000",
       "after": "0f85ddffffff",
@@ -1436,7 +1594,7 @@
       "callRva": 778551,
       "originalTargetRva": 1202295,
       "callback": "numberRegisterLock",
-      "bridgeTargetRva": 2662208,
+      "bridgeTargetRva": 2954312,
       "branchRva": 778558,
       "before": "0f851f020000",
       "after": "0f85ae010000",
@@ -1456,7 +1614,7 @@
       "callRva": 780439,
       "originalTargetRva": 1202295,
       "callback": "numberPopLock",
-      "bridgeTargetRva": 2662213,
+      "bridgeTargetRva": 2954317,
       "branchRva": 780446,
       "before": "0f85f6000000",
       "after": "0f85ce000000",
@@ -1478,16 +1636,16 @@
       {
         "siteRva": 630040,
         "before": "488d1529ee0a00",
-        "after": "488d15ff021f00",
+        "after": "488d1507782300",
         "reason": "Use the public Aurora Ping endpoint; retain UUID encoding, background worker, parser and cache",
         "oldTargetRva": 1346376,
-        "newTargetRva": 2662430,
+        "newTargetRva": 2954534,
         "displacementOffset": 3
       },
       {
         "siteRva": 613647,
         "before": "483971100f84dd050000",
-        "after": "e839431f0084c074e390",
+        "after": "e841b8230084c074e390",
         "reason": "Require current nonempty direct key and reject blank copied key; never implicitly choose proxy",
         "failureRva": 613627,
         "continuationRva": 613657
@@ -1495,7 +1653,7 @@
       {
         "siteRva": 615504,
         "before": "803dfd8e0e0000750c48837b100074054532f6eb0341b601",
-        "after": "e8333c1f0084c00f84010900009090909090909090909090",
+        "after": "e83bb1230084c00f84010900009090909090909090909090",
         "reason": "Require explicit proxy or current nonblank direct key before UUID stats retrieval",
         "failureRva": 617822,
         "continuationRva": 615528
@@ -1546,7 +1704,7 @@
     "ping": {
       "callRva": 665804,
       "originalTargetRva": 629872,
-      "bridgeTargetRva": 2662564,
+      "bridgeTargetRva": 2954668,
       "callback": "apiPingProxy",
       "provider": "aurora",
       "endpoint": "https://bordic.xyz/api/v2/resources/ping?uuid=",
@@ -1566,19 +1724,19 @@
         {
           "callRva": 614232,
           "originalTargetRva": 193344,
-          "bridgeTargetRva": 2662620,
+          "bridgeTargetRva": 2954724,
           "callback": "hypixelHttp"
         },
         {
           "callRva": 616512,
           "originalTargetRva": 193344,
-          "bridgeTargetRva": 2662620,
+          "bridgeTargetRva": 2954724,
           "callback": "hypixelHttp"
         },
         {
           "callRva": 726708,
           "originalTargetRva": 193344,
-          "bridgeTargetRva": 2662620,
+          "bridgeTargetRva": 2954724,
           "callback": "hypixelHttp"
         }
       ]
@@ -1586,7 +1744,7 @@
     "failedCacheRefresh": {
       "callRva": 661157,
       "originalTargetRva": 705648,
-      "bridgeTargetRva": 2663700,
+      "bridgeTargetRva": 2955804,
       "callback": "apiRefreshFailures",
       "underOriginalStatsMutex": true,
       "onlyFailedEntriesExpired": true,
@@ -1733,27 +1891,62 @@
       {
         "siteRva": 588359,
         "before": "ff9038050000",
-        "after": "e8f0951f0090",
-        "bridgeTargetRva": 2658364,
+        "after": "e85008240090",
+        "bridgeTargetRva": 2949788,
         "purpose": "measurement",
         "reason": "Localize allowlisted Overlay header before measurement"
       },
       {
         "siteRva": 588507,
         "before": "ff9038050000",
-        "after": "e85c951f0090",
-        "bridgeTargetRva": 2658364,
+        "after": "e8bc07240090",
+        "bridgeTargetRva": 2949788,
         "purpose": "drawing",
         "reason": "Localize allowlisted Overlay header before drawing"
       }
     ]
   },
+  "tabGlass": {
+    "patches": [
+      {
+        "siteRva": 579338,
+        "before": "e831210000",
+        "after": "e8b92d2400",
+        "reason": "Restore transform after common Tab drawing",
+        "bridgeTargetRva": 2950344
+      },
+      {
+        "siteRva": 588224,
+        "before": "e8abc6f7ff",
+        "after": "e8390b2400",
+        "reason": "Replace the native Tab backdrop with Liquid Glass",
+        "bridgeTargetRva": 2950398
+      },
+      {
+        "siteRva": 572282,
+        "before": "7e0d",
+        "after": "eb0d",
+        "reason": "Retain full width of enabled Tab columns"
+      },
+      {
+        "siteRva": 572375,
+        "before": "7e15",
+        "after": "eb15",
+        "reason": "Retain full height of native Tab content"
+      }
+    ],
+    "owner": "AdninGui4",
+    "begin": "nativeTabGlassBegin(IIII)I",
+    "end": "nativeTabGlassEnd()V",
+    "anchor": "top center",
+    "fitToViewport": true
+  },
   "processTerminationGuard": {
     "offset": 312,
     "before": "106a1200",
-    "after": "84a52800",
+    "after": "8c1a2d00",
     "originalEntryRva": 1206800,
-    "bridgeEntryRva": 2663812,
+    "bridgeEntryRva": 2955916,
     "condition": "DLL_PROCESS_DETACH and lpReserved != NULL",
     "explicitFreeLibraryPreserved": true,
     "noJniLocksOrJoinsDuringProcessExit": true,
@@ -1762,7 +1955,7 @@
   "nativeGameState": {
     "callRva": 100063,
     "originalTargetRva": 76688,
-    "bridgeTargetRva": 2657896,
+    "bridgeTargetRva": 2949316,
     "callback": "setGameActive",
     "owner": "AdninGui4",
     "descriptor": "(Z)V",
@@ -1780,28 +1973,29 @@
       {
         "siteRva": 58736,
         "before": "4883ec28ff15f63b1200",
-        "after": "e91dc127009090909090",
+        "after": "e925362c009090909090",
         "reason": "Bind input subclass once per verified window lifetime; never reacquire an external chain"
       },
       {
         "siteRva": 70864,
         "before": "4883ec28e867f8ffff",
-        "after": "e90f91270090909090",
+        "after": "e917062c0090909090",
         "reason": "Bind input subclass once per verified window lifetime; never reacquire an external chain"
       }
     ],
     "hwndRva": 1567224,
     "predecessorRva": 1565776,
     "originalWndProcRva": 127008,
-    "wrapperRva": 2665115,
-    "stateRva": 2715712,
-    "activeCounterRva": 2715712,
+    "wrapperRva": 2957242,
+    "stateRva": 3006528,
+    "activeCounterRva": 3006528,
     "privateMessage": "registered, HWND identity and token validated",
     "destroyMessage": 130,
     "detachTimeoutMs": 50,
     "maintenanceIntervalMs": 1000,
-    "ordinaryMessages": "active counter and original handler only; all arguments and results preserved",
-    "unload": "only after window-thread detach acknowledgement and zero active callbacks; otherwise retain DLL",
+    "ordinaryMessages": "forward through overlay while active and directly to the game when stopped",
+    "stopFlagRva": 3006620,
+    "unload": "native code remains mapped until process exit even after input detachment",
     "originalHandlerModified": false,
     "gameRuntimeTested": false
   },
@@ -1810,7 +2004,7 @@
     "width": 6,
     "before": "8b442440ffc0",
     "callback": "chatPollTail",
-    "bridgeTargetRva": 2665812,
+    "bridgeTargetRva": 2957980,
     "consumerRva": 92544,
     "consumerEndRva": 94380,
     "periodicReturnRva": 92709,
@@ -1828,7 +2022,7 @@
   "sharedConfiguration": {
     "callRva": 106949,
     "originalTargetRva": 243328,
-    "bridgeTargetRva": 2665908,
+    "bridgeTargetRva": 2958076,
     "callback": "nativeRequestConfigSave",
     "descriptor": "()I",
     "originalWriterRetired": true,
@@ -1942,11 +2136,12 @@
     "requiresClientAuthorizedRequest": true,
     "originalPollIntervalMs": 20,
     "requestSurvivesKeyRelease": true,
+    "nativeMappedUntilProcessExit": true,
     "busyAction": "return zero; retain class/method and retry without waiting for Netty",
     "legacyStopAbiPreserved": "AdninGuiNewChat.adninStopClientPump()V",
-    "jniErrorAction": "return zero; keep cleanup and unload deferred",
-    "classGlobalRefRva": 2715672,
-    "stopMethodRva": 2715680,
-    "stoppedFlagRva": 2715660
+    "jniErrorAction": "return zero; retry input detachment when safe",
+    "classGlobalRefRva": 3006488,
+    "stopMethodRva": 3006496,
+    "stoppedFlagRva": 3006476
   }
 }

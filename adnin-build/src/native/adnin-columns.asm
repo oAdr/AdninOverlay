@@ -17,6 +17,12 @@ column_catalog:
     mov rdx, [rbx+8]
     lea r8, [urchin_column]
     call IMAGE_BASE+NATIVE_COLUMN_APPEND
+%ifndef ADNIN_COMPAT_PROFILE
+    mov rcx, rbx
+    mov rdx, [rbx+8]
+    lea r8, [stars_new_column]
+    call IMAGE_BASE+NATIVE_COLUMN_APPEND
+%endif
     mov rax, rbx
     add rsp, 0x20
     pop rbx
@@ -50,3 +56,45 @@ urchin_column:
     dd 0, 80, 1
     db 1, 0, 0, 0
     dd URCHIN_COLUMN_ID, 0
+
+%ifndef ADNIN_COMPAT_PROFILE
+; Lunar has no independent prestige cell. Use its cached Bedwars Stars value
+; at the original generic row lookup, while retaining the requested column's
+; own descriptor, width and position. Neither the row nor its map is changed.
+db 'ADNSTR01'
+dd stars_new_lookup-$$, stars_new_lookup_end-$$, stars_new_lookup_unwind-$$
+
+stars_new_lookup:
+    cmp qword [r8+0x10], 9
+    jne .lookup
+    lea r10, [r8]
+    cmp qword [r8+0x18], 16
+    jb .inline
+    mov r10, [r8]
+.inline:
+    mov rax, 'stars_ne'
+    cmp qword [r10], rax
+    jne .lookup
+    cmp byte [r10+8], 'w'
+    jne .lookup
+    lea r8, [metrics_stars_key]
+    mov r9, METRICS_STARS_HASH
+.lookup:
+    jmp IMAGE_BASE+NATIVE_METRICS_FIND
+stars_new_lookup_end:
+align 4, db 0
+stars_new_lookup_unwind:
+    db 1, 0, 0, 0
+
+align 8, db 0
+stars_new_column:
+    db 'stars_new',0
+    times 16-($-stars_new_column) db 0
+    dq 9, 15
+    db 'Stars New',0
+    times 48-($-stars_new_column) db 0
+    dq 9, 15
+    dd 0, 56, 1
+    db 1, 0, 0, 0
+    dd 31, 0
+%endif

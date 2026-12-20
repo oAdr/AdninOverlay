@@ -19,10 +19,6 @@ import javax.net.ssl.SSLHandshakeException;
 public final class AdninApiTest implements Runnable {
     private static int checks;
     private static final String UUID = "12345678-1234-1234-1234-123456789abc";
-    private static final String BOT = "{\"total\":3,\"page\":0,\"pages\":1,\"items\":["
-            + "{\"username\":\"Adnin\",\"nickname\":\"Isa5\",\"aliases\":[\"Isa5\"],\"sightings\":1},"
-            + "{\"username\":\"Other\",\"nickname\":\"fr33_spy\",\"aliases\":[\"imisa546\"]},"
-            + "{\"username\":\"Third\",\"nickname\":\"itz_isa544\",\"aliases\":[\"itz_isa544\"]}]}";
     private static final String URCHIN = "{\"uuid\":\"" + UUID + "\",\"displayname\":\"Unused\",\"tags\":["
             + "{\"tag_type\":\"confirmed_cheater\",\"reason\":\"Example reason\",\"added_on\":0,\"hide_username\":true,\"added_by_username\":\"MUST_NOT_LEAK\"},"
             + "{\"tag_type\":\"sniper\",\"reason\":\"\",\"added_on\":0,\"hide_username\":false,\"expires_at\":123456789}]}";
@@ -37,39 +33,9 @@ public final class AdninApiTest implements Runnable {
     }
 
     public static void main(String[] args) throws Exception {
-        eq("http://example.test/api/users?q=isa5&page=0", AdninApi.buildBotUrl("http://example.test/api/users?q=<>&page=0", "isa5"));
-        eq("https://example.test/api/users?page=0&q=isa5&sort=last%20seen", AdninApi.buildBotUrl("https://example.test/api/users?page=0&q=%3c%3E&sort=last%20seen", "isa5"));
-        eq("http://example.test/api/users?q=isa5&page=0", AdninApi.buildBotUrl("http://example.test/api/users?q=&page=0", "isa5"));
-        eq("http://example.test/api/users?q=A%26page%3D9%23x%20%E7%8C%AB&page=0", AdninApi.buildBotUrl("http://example.test/api/users?q=<>&page=0", "A&page=9#x 猫"));
-        eq("http://example.test/api/users?nick=isa5&page=0", AdninApi.buildBotUrl("http://example.test/api/users?nick=<>&page=0", "isa5"));
-        fail(0, "", "isa5");
-        fail(0, "file:///tmp/data?q=<>", "isa5");
-        fail(0, "http://user:password@example.test/?q=<>", "isa5");
-        fail(0, "http://example.test/?q=<>#fragment", "isa5");
-        fail(0, "http://<>.test/?q=<>", "isa5");
-        fail(0, "http://example.test/<>?q=<>", "isa5");
-        fail(0, "http://example.test/?q=<>&q=another", "isa5");
-        fail(0, "http://example.test/?q=<>&%71=another", "isa5");
-        fail(0, "http://example.test/?q=isa5", "isa5");
-        fail(0, "http://example.test/?q=<>", "a\r\nHeader: value");
-        fail(0, "http://example.test/?q=<>\r\nHeader: value", "isa5");
-        fail(0, "http://example.test:99999/?q=<>", "isa5");
-
-        eq("Adnin", AdninApi.parseBotResponse(BOT, "isa5"));
-        eq("", AdninApi.parseBotResponse(BOT, "isa"));
-        eq("Other", AdninApi.parseBotResponse(BOT, "IMISA546"));
-        eq("", AdninApi.parseBotResponse("{\"items\":[]}", "isa5"));
-        eq("", AdninApi.parseBotResponse("{}", "isa5"));
-        eq("", AdninApi.parseBotResponse("{\"items\":[{\"username\":\"Adnin\",\"nickname\":\"isa5\"},{\"username\":\"Other\",\"aliases\":[\"ISA5\"]}]}", "isa5"));
-        eq("ADNIN", AdninApi.parseBotResponse("{\"items\":[{\"username\":\"Adnin\",\"nickname\":\"isa5\"},{\"username\":\"ADNIN\",\"aliases\":[\"ISA5\"]}]}", "isa5"));
-        eq("", AdninApi.parseBotResponse("{\"items\":[{\"username\":\"/pc exploit\",\"nickname\":\"isa5\"}]}", "isa5"));
-        eq("", AdninApi.parseBotResponse("{\"items\":[{\"username\":\"Adnin\\ncommand\",\"nickname\":\"isa5\"}]}", "isa5"));
-        eq("", AdninApi.parseBotResponse("{\"items\":[{\"nickname\":\"isa5\"}]}", "isa5"));
-        eq("Adnin", AdninApi.parseBotResponse("{\"items\":[null,2,{\"username\":\"Adnin\",\"nickname\":\"Isa\\u0035\"}]}", "isa5"));
-        fail(1, "{\"items\":[],\"items\":[{\"username\":\"Adnin\",\"nickname\":\"isa5\"}]}", "isa5");
+        fail(1, "{\"items\":[],\"items\":[]}", "isa5");
         fail(1, "{\"items\":[]} trailing", "isa5");
         fail(1, "{\"items\":[}", "isa5");
-        fail(1, "{\"items\":[],\"error\":\"secret invalid\"}", "isa5");
         fail(1, "{\"items\":[],\"unknown\":1e999999999}", "isa5");
         String deep = "";
         for (int i = 0; i < 30; i++) deep += "[";
@@ -123,7 +89,7 @@ public final class AdninApiTest implements Runnable {
         eq("abc", AdninApi.readBoundedBody(new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8)), 3));
         fail(4, "abcd", "3");
         fail(5, "", "");
-        http("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + BOT.getBytes(StandardCharsets.UTF_8).length + "\r\nConnection: close\r\n\r\n" + BOT, true);
+        http("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + URCHIN.getBytes(StandardCharsets.UTF_8).length + "\r\nConnection: close\r\n\r\n" + URCHIN, true);
         http("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/?key=SHOULD_NOT_SEND\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", false);
         http("HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\nConnection: close\r\n\r\n", false);
         http("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", false);
@@ -143,11 +109,15 @@ public final class AdninApiTest implements Runnable {
         Thread thread = new Thread(fixture, "AdninApiTest-fixture");
         thread.setDaemon(true);
         thread.start();
-        String target = "http://127.0.0.1:" + server.getLocalPort() + "/api/users?q=<>&page=0";
+        String target = "http://127.0.0.1:" + server.getLocalPort() + "/api/users?q=isa5&page=0";
         try {
-            String result = AdninApi.fetchBot(target, "isa5");
+            java.lang.reflect.Method fetch = AdninApi.class.getDeclaredMethod("fetchJson", String.class, String.class);
+            fetch.setAccessible(true);
+            String result;
+            try { result = (String) fetch.invoke(null, target, null); }
+            catch (java.lang.reflect.InvocationTargetException failure) { throw (IOException) failure.getCause(); }
             if (!success) throw new AssertionError("HTTP error should fail closed");
-            eq("Adnin", result);
+            eq(URCHIN, result);
         } catch (IOException failure) {
             if (success) throw failure;
             check(!failure.getMessage().contains(target) && !failure.getMessage().contains("SHOULD_NOT_SEND"), "Errors must omit URL and credentials");
@@ -158,7 +128,7 @@ public final class AdninApiTest implements Runnable {
             }
         } finally { thread.join(5000); server.close(); }
         if (fixture.fixtureError != null) throw fixture.fixtureError;
-        check(!fixture.capturedRequest.toLowerCase(java.util.Locale.ROOT).contains("x-api-key"), "Bot request must not contain Urchin API key");
+        check(!fixture.capturedRequest.toLowerCase(java.util.Locale.ROOT).contains("x-api-key"), "Unauthenticated request carries no Urchin key");
         check(fixture.capturedRequest.startsWith("GET /api/users?q=isa5&page=0 HTTP/1.1"), "HTTP request preserves query");
     }
 
@@ -307,8 +277,7 @@ public final class AdninApiTest implements Runnable {
 
     private static void fail(int operation, String first, String second) throws Exception {
         try {
-            if (operation == 0) AdninApi.buildBotUrl(first, second);
-            else if (operation == 1) AdninApi.parseBotResponse(first, second);
+            if (operation == 1) AdninApi.parseMojangUuid(first, second);
             else if (operation == 2) AdninApi.buildUrchinUrl(first);
             else if (operation == 3) AdninApi.parseUrchinTags(first);
             else if (operation == 4) AdninApi.readBoundedBody(new ByteArrayInputStream(first.getBytes(StandardCharsets.UTF_8)), Integer.parseInt(second));

@@ -81,7 +81,6 @@ public final class AdninResourceLifecycleTest {
         Class<?> owner = AdninFeatures.class;
         field(owner, "initialized").setBoolean(null, true);
         field(owner, "generation").setInt(null, 5);
-        field(owner, "botGeneration").setInt(null, 7);
         field(owner, "currentMatch").setLong(null, 20);
         BlockingQueue<String[]> requests = (BlockingQueue<String[]>)field(owner, "requests").get(null);
         BlockingQueue<String[]> results = (BlockingQueue<String[]>)field(owner, "results").get(null);
@@ -91,9 +90,9 @@ public final class AdninResourceLifecycleTest {
         }
         Method discard = owner.getDeclaredMethod("discardStaleJobs"); discard.setAccessible(true); discard.invoke(null);
         check(requests.isEmpty() && results.isEmpty(), "World/key/match transition frees all stale queue content");
-        requests.add(new String[]{"7", "bot", "Player", "Player", "", ""});
+        requests.add(new String[]{"5", "bot", "Player", "Player", "", ""});
         requests.add(new String[]{"5", "urchin", "Player", "Player", "test-key", "20"});
-        discard.invoke(null); check(requests.size() == 2, "Independent current Bot and Urchin work survives");
+        discard.invoke(null); check(requests.size() == 1, "Current Urchin work survives and retired Bot work is discarded");
         requests.clear();
         AdninUrchinCache content=(AdninUrchinCache)field(owner,"urchinCache").get(null);
         content.beginMatch(20,Collections.singletonMap("Player","Player"),1);
@@ -112,7 +111,6 @@ public final class AdninResourceLifecycleTest {
         field(owner, "world").set(null, new Object());
         ((Map<String, String>)field(owner, "tagLabels").get(null)).put("player", "\u00a76CC\u00a7r");
         field(owner, "keySnapshot").set(null, "test-key");
-        field(owner, "urlSnapshot").set(null, "fixture-key");
         Properties settings = new Properties(); settings.setProperty("api_urchin", "test-key");
         field(owner, "settingsSnapshot").set(null, settings);
         Thread daemon = new Thread(new AdninFeatures(), "owned-feature-worker");
@@ -172,10 +170,9 @@ public final class AdninResourceLifecycleTest {
             && ((AtomicReference<?>)field(owner, "pendingSave").get(null)).get() == null,
             "Shutdown releases saved credential snapshots after the daemon retires");
         check(field(owner,"world").get(null) == null, "Unload releases the last world reference");
-        check("".equals(field(owner,"keySnapshot").get(null)) && "".equals(field(owner,"urlSnapshot").get(null)),
-            "Unload releases worker configuration snapshots");
-        for (String name : new String[]{"requests","results","nickHints","matchRequests","botCache","botProfiles",
-                "candidateTimes","requested","tags","tagLabels","announced","present","displayNames","nametagNames","outbox","sent",
+        check("".equals(field(owner,"keySnapshot").get(null)), "Unload releases worker configuration snapshot");
+        for (String name : new String[]{"requests","results","matchRequests",
+                "tags","tagLabels","announced","present","displayNames","nametagNames","outbox","sent",
                 "ignoredScratch","ignoredIdsScratch","ignoredEntitiesScratch","ignoredRosterScratch","outputPlayerIds","outputPlayerActors"}) {
             Object value = field(owner,name).get(null);
             check(value instanceof Map ? ((Map<?,?>)value).isEmpty() : ((Collection<?>)value).isEmpty(),

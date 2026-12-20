@@ -46,8 +46,8 @@ public final class AdninCompatBootstrapVerify {
                 Method bootstrap = owner.getDeclaredMethod("adninDefineHelpers");
                 bootstrap.setAccessible(true); bootstrap.invoke(null); bootstrap.invoke(null);
                 Class<?> api = Class.forName("AdninApi", false, loader);
-                Object result = api.getMethod("buildBotUrl", String.class, String.class).invoke(null,"http://example.test/api/users?q=<>&page=0","abc");
-                if (!"http://example.test/api/users?q=abc&page=0".equals(result)) throw new AssertionError("Remapped API helper not callable");
+                Object result = api.getMethod("buildUrchinUrl", String.class).invoke(null, "abc");
+                if (!"https://api.urchin.gg/v3/player/tags?player=abc".equals(result)) throw new AssertionError("Defined API helper is not callable");
                 System.out.println("Compatibility bootstrap verified: " + (args.length - 2) + " remapped helpers, isolated owner loader, duplicate-safe, inert game fixtures");
             }
         } finally {

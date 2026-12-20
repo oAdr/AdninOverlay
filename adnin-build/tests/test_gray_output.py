@@ -71,7 +71,7 @@ public final class AdninGrayOutputTest {
  }
  static void formattedOnly()throws Exception{
   scene();
-  String[] texts={GRAY,"\u00a76Bot Denicker \u00a77"+NAME+"\u00a7r -> Owner",
+  String[] texts={GRAY,"\u00a76Skin Denicker \u00a77"+NAME+"\u00a7r -> Owner",
     "[Seraph] \u00a77"+NAME+"\u00a7r is blacklisted for CHEATER",
     "[Urchin] \u00a77"+NAME+"\u00a7r: sniper",
     "\u00a7b[Adnin] \u00a77"+NAME+"\u00a7r detected for Scaffold"};
@@ -117,26 +117,8 @@ public final class AdninGrayOutputTest {
    check(!AdninFeatures.shouldIgnorePlayer(NAME),"A later bulk snapshot resumes only once all actual gray evidence recovers: "+source);
   }
  }
- @SuppressWarnings("unchecked") static void inflightCachePreserved()throws Exception{
-  Minecraft mc=scene();NetworkPlayerInfo info=player(mc,"\u00a7c");
-  AdninGui4.botDenicker=true;field("urlSnapshot").set(null,"fixture-provider");field("botGeneration").setInt(null,22);
-  ((Set<String>)field("present").get(null)).add(NAME);
-  Method apply=AdninFeatures.class.getDeclaredMethod("applyBotResult",String[].class,long.class,Minecraft.class);apply.setAccessible(true);
-  long now=System.currentTimeMillis();String uuid="12345678-1234-4234-8234-123456789abc";
-  apply.invoke(null,new String[]{"22","bot",NAME,"",NAME,"","KnownOwner",uuid},now,mc);
-  check(AdninFeatures.getBotProfile(NAME).startsWith("KnownOwner|"),"Known same-name identity is available before respawn");
-  int localBefore=mc.ingameGUI.chat.messages;AdninFeatures.clearPartyQueue();
-  info.team.prefix="\u00a77";
-  apply.invoke(null,new String[]{"22","bot",NAME,"",NAME,"","LateOwner",uuid},now+1,mc);
-  check(AdninFeatures.shouldIgnorePlayer(NAME),"Same-tick action publishes gray pause to immutable readers immediately");
-  check(AdninFeatures.getBotProfile(NAME).startsWith("KnownOwner|"),"In-flight completion preserves the pre-gray known identity until recovery");
-  check(mc.ingameGUI.chat.messages==localBefore&&AdninFeatures.pollPartyCommand(now+2)==null,"Late gray completion neither announces locally nor sends Party output");
-  info.team.prefix="\u00a7c";field("ignoredAt").setLong(null,Long.MIN_VALUE);AdninFeatures.refreshIgnoredPlayers(mc);
-  check(AdninFeatures.getBotProfile(NAME).startsWith("LateOwner|"),"Completion remains cached and becomes available after real color recovery");
-  AdninGui4.botDenicker=false;
- }
  public static void main(String[] args)throws Exception{
-  staleSnapshot();formattedOnly();conflictingColorSources();inflightCachePreserved();AdninFeatures.clearPartyQueue();
+  staleSnapshot();formattedOnly();conflictingColorSources();AdninFeatures.clearPartyQueue();
   check(field("settingsPath").get(null)==null&&field("worker").get(null)==null,"No user config or HTTP worker was opened");
   System.out.println("AdninGrayOutputTest: "+checks+" checks passed; actual Features native/local/party callbacks and same-tick respawn, no game/network");
  }

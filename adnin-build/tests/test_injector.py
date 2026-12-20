@@ -43,6 +43,7 @@ USER.SendMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 USER.SendMessageW.restype = C.c_ssize_t
 USER.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 USER.IsWindow.argtypes = [W.HWND]
+USER.IsChild.argtypes = [W.HWND, W.HWND]
 USER.GetWindowLongPtrW.argtypes = [W.HWND, C.c_int]
 USER.GetWindowLongPtrW.restype = C.c_ssize_t
 USER.GetClassLongPtrW.argtypes = [W.HWND, C.c_int]
@@ -127,7 +128,7 @@ def windows(pid):
             title, cls = C.create_unicode_buffer(512), C.create_unicode_buffer(128)
             USER.GetWindowTextW(hwnd, title, len(title))
             USER.GetClassNameW(hwnd, cls, len(cls))
-            if not system_input_indicator(pid, hwnd, title.value, cls.value):
+            if cls.value != 'AdOverlayGlassBackdrop' and not system_input_indicator(pid, hwnd, title.value, cls.value):
                 found.append((hwnd, title.value, cls.value))
         return True
     USER.EnumWindows(visit, 0)
@@ -181,7 +182,7 @@ def capture(hwnd, path):
 
 
 def close_surround_pixels(hwnd, close, screenshot):
-    """Count non-background pixels around (not inside) the red dot."""
+    """Count keyboard focus ring pixels outside the red dot on any backdrop."""
     capture(hwnd, screenshot)
     bounds, button = W.RECT(), W.RECT()
     USER.GetWindowRect(hwnd, C.byref(bounds))
@@ -197,7 +198,7 @@ def close_surround_pixels(hwnd, close, screenshot):
         for x in range(left, right):
             if abs(x - cx) <= radius and abs(y - cy) <= radius: continue
             offset = 54 + (y * width + x) * 4
-            if data[offset:offset + 3] != bytes((24, 19, 16)): changed += 1
+            if data[offset:offset + 3] == bytes((255, 211, 133)): changed += 1
     return changed
 
 
@@ -223,6 +224,7 @@ class InjectorTests(unittest.TestCase):
             config_file.unlink()
         environment = os.environ.copy()
         environment['LOCALAPPDATA'] = str(settings_root)
+        environment['ADNIN_PREVIEW_NATIVE'] = '1'
         process = subprocess.Popen([str(exe), *map(str, args)], stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW, env=environment)
         def cleanup():
@@ -367,6 +369,10 @@ class InjectorTests(unittest.TestCase):
         self.assertTrue(label)
         self.assertEqual(window_text(label), 'Closing in 2s')
         self.assertFalse(USER.GetWindowLongPtrW(label, -16) & 0x10000)  # No tab stop.
+        hint = USER.GetDlgItem(hwnd, 1004)
+        self.assertTrue(hint)
+        self.assertEqual(window_text(hint), '/config to open')
+        self.assertFalse(USER.GetWindowLongPtrW(hint, -16) & 0x10000)
         self.assertFalse(USER.GetDlgItem(hwnd, 1001))
         capture(hwnd, ARGS.work / 'preview-countdown-2.bmp')
         labels, fade_out, first_fade = set(), [], None
@@ -395,6 +401,7 @@ class InjectorTests(unittest.TestCase):
     def test_failed_stays_open_and_red_close_button_fades(self):
         process, hwnd = self.preview(ARGS.exe, ['--preview-ui', 'failed'])
         self.assertFalse(USER.GetDlgItem(hwnd, 1003))
+        self.assertFalse(USER.GetDlgItem(hwnd, 1004))
         close = USER.GetDlgItem(hwnd, 1002)
         self.assertEqual(window_text(close), 'Close')
         self.assertTrue(USER.GetWindowLongPtrW(close, -16) & 0x10000)  # Native keyboard tab stop.
@@ -411,7 +418,10 @@ class InjectorTests(unittest.TestCase):
         self.assertGreater(cx, (bounds.right - bounds.left) * 3 // 4)
         data = screenshot.read_bytes()
         width = struct.unpack_from('<i', data, 18)[0]
-        blue, green, red = data[54 + (cy * width + cx) * 4:57 + (cy * width + cx) * 4]
+        # The current red glass button has a dark X centered on the disk.
+        # Sample its fill between that glyph and the specular rim.
+        fill_x = cx + (button.right - button.left) // 6
+        blue, green, red = data[54 + (cy * width + fill_x) * 4:57 + (cy * width + fill_x) * 4]
         self.assertGreater(red, 220)
         self.assertLess(green, 130)
         self.assertLess(blue, 130)
@@ -438,22 +448,32 @@ class InjectorTests(unittest.TestCase):
         # Exercise real dialog navigation rather than setting an internal flag
         # or forcing WM_DRAWITEM. The first focused control may depend on Windows.
         for _ in range(3):
-            USER.PostMessageW(hwnd, 0x100, 0x09, 1)  # Tab.
+            # Real keyboard messages target the focused child, not always the
+            # parent window. Posting every Tab to the parent can restart traversal.
+            focused = focused_control(hwnd)
+            target = focused if focused and USER.IsChild(hwnd, focused) else hwnd
+            USER.PostMessageW(target, 0x100, 0x09, 1)  # Tab down.
+            USER.PostMessageW(target, 0x101, 0x09, (1 << 31) | (1 << 30) | 1)
             deadline = time.monotonic() + 0.5
             while time.monotonic() < deadline:
                 if focused_control(hwnd) == close: break
                 time.sleep(0.005)
             if focused_control(hwnd) == close: break
         self.assertEqual(focused_control(hwnd), close)
+        for expected in (USER.GetDlgItem(hwnd, 1001), close):
+            target = focused_control(hwnd)
+            USER.PostMessageW(target, 0x100, 0x09, 1)
+            USER.PostMessageW(target, 0x101, 0x09, (1 << 31) | (1 << 30) | 1)
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline and focused_control(hwnd) != expected:
+                time.sleep(0.005)
+            self.assertEqual(focused_control(hwnd), expected, 'Tab traverses and wraps both controls')
         self.assertEqual(window_text(close), 'Close')
         self.assertGreater(close_surround_pixels(hwnd, close, ARGS.work / 'preview-keyboard-close-focus.bmp'), 10)
         button = W.RECT()
         USER.GetWindowRect(close, C.byref(button))
         point = ((button.bottom - button.top) // 2 << 16) | ((button.right - button.left) // 2)
-        USER.PostMessageW(close, 0x201, 1, point)  # Hold left mouse button down.
-        deadline = time.monotonic() + 1
-        while time.monotonic() < deadline and not USER.SendMessageW(close, 0xf2, 0, 0) & 4:
-            time.sleep(0.005)
+        USER.SendMessageW(close, 0x201, 1, point)  # Hold left mouse button down.
         self.assertTrue(USER.SendMessageW(close, 0xf2, 0, 0) & 4)  # Native BST_PUSHED.
         self.assertEqual(focused_control(hwnd), close)
         self.assertEqual(close_surround_pixels(hwnd, close, ARGS.work / 'preview-mouse-close-focus.bmp'), 0)

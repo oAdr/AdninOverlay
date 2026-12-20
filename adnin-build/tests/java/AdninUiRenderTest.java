@@ -12,12 +12,29 @@ public class AdninUiRenderTest {
     static int checks;
     static void check(boolean value,String message) { checks++; if (!value) throw new AssertionError(message); }
     static Field field(String name) throws Exception { Field f=AdninGui4.class.getDeclaredField(name); f.setAccessible(true); return f; }
+    static int viewport(AdninGui4 screen) throws Exception {
+        Method m=AdninGui4.class.getDeclaredMethod("viewportHeight");m.setAccessible(true);return (Integer)m.invoke(screen);
+    }
+    static int number(AdninGui4 screen,String name) throws Exception {
+        Method m=AdninGui4.class.getDeclaredMethod(name);m.setAccessible(true);return (Integer)m.invoke(screen);
+    }
     static void prepare(AdninGui4 screen,int panel,int scroll) throws Exception {
+        scroll=Math.max(Math.min(0,viewport(screen)-5-screen.proPage(panel).height),Math.min(0,scroll));
         screen.selectedTheme=panel;
         field("drawnTheme").setInt(screen,panel);
         field("openedAt").setLong(screen,System.nanoTime()-1000000000L);
         field("pageChangedAt").setLong(screen,System.nanoTime()-1000000000L);
-        field("sidebarSelection").setDouble(screen,panel*34);
+        Object glass = field("sidebarGlass").get(screen);
+        Method snap = glass.getClass().getDeclaredMethod("snap", float.class);
+        snap.setAccessible(true);
+        snap.invoke(glass, (float) panel);
+        AdninGlassTabs navigation=(AdninGlassTabs)field("navigationTabs").get(screen);
+        navigation.layout((String[])field("THEMES").get(null),field("SIDEBAR_W").getInt(null));navigation.reset(panel);
+        Method value=AdninGui4.class.getDeclaredMethod("proValue",AdninProLayout.Item.class);value.setAccessible(true);
+        for(AdninProLayout.Item item:screen.proPage(panel).items)if(item.tabs!=null){
+            int selected=0;for(int i=0;i<item.values.length;i++)if(item.values[i].equals(value.invoke(screen,item)))selected=i;
+            item.tabs.reset(selected);
+        }
         field("visualScroll").setDouble(screen,scroll);
         Method m=AdninGui4.class.getDeclaredMethod("setPanelScroll",int.class,int.class); m.setAccessible(true); m.invoke(screen,panel,scroll);
     }
@@ -51,7 +68,7 @@ public class AdninUiRenderTest {
                 Method set=AdninGui4.class.getDeclaredMethod("setPanelScroll",int.class,int.class);set.setAccessible(true);set.invoke(screen,panel,scroll);
                 Method clamp=AdninGui4.class.getDeclaredMethod("clampScroll",int.class,int.class,int.class);clamp.setAccessible(true);
                 Method content=AdninGui4.class.getDeclaredMethod("getPanelContentHeight",int.class);content.setAccessible(true);
-                scroll=(Integer)clamp.invoke(screen,scroll,(Integer)content.invoke(screen,panel),screen.winH-56-16-32-5);
+                scroll=(Integer)clamp.invoke(screen,scroll,(Integer)content.invoke(screen,panel),viewport(screen)-5);
                 prepare(screen,panel,scroll);
                 GL11.glClearColor(0.18f,0.21f,0.26f,1);GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
                 GL11.glColor4f(0.2f,0.3f,0.4f,0.5f); GL11.glEnable(GL11.GL_ALPHA_TEST);
@@ -94,21 +111,26 @@ public class AdninUiRenderTest {
                 check(bytes.getLong(null)<=32L*1024*1024,"Unicode textures obey the 32 MiB budget");
                 check(!AdninUi.hasFontFailure(),"all fonts are available");
             } finally {AdninUi.end();}
+            screen=new AdninGui4();
             screen.width=320;screen.height=180;screen.layoutForViewport();
+            // Match the physical viewport to this 16:9 window; retaining the
+            // earlier 1600x1120 viewport would stretch circles into ellipses.
+            GL11.glViewport(0,0,1280,720);
             GL11.glMatrixMode(GL11.GL_PROJECTION);GL11.glLoadIdentity();GL11.glOrtho(0,320,180,0,-1,1);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);GL11.glLoadIdentity();
             GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
             prepare(screen,4,0);screen.drawScreen(-100,-100,0);
             check(GL11.glGetError()==GL11.GL_NO_ERROR,"fractional viewport renders without GL error");
-            ImageIO.write(capture(width,height),"png",out.resolve("compact-viewport.png").toFile());
+            ImageIO.write(capture(1280,720),"png",out.resolve("compact-viewport.png").toFile());
             check(!field("api_hypixel").get(null).toString().isEmpty()==false,"dummy preview has no credentials");
-            for(String language : new String[]{"en","zh_CN","zh_TW"}) for(int percent:new int[]{70,140}) {
+            for(String language : new String[]{"en","zh_CN","zh_TW"}) for(int percent:new int[]{10,70,140}) {
                 AdninLanguage.setLanguage(language);AdninGui4.uiScalePercent=percent;
                 screen.width=800;screen.height=560;screen.layoutForViewport();
+                GL11.glViewport(0,0,width,height);
                 GL11.glMatrixMode(GL11.GL_PROJECTION);GL11.glLoadIdentity();GL11.glOrtho(0,800,560,0,-1,1);
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);GL11.glLoadIdentity();
                 Method heightMethod=AdninGui4.class.getDeclaredMethod("getPanelContentHeight",int.class);heightMethod.setAccessible(true);
-                int floor=Math.min(0,screen.winH-56-16-32-5-(Integer)heightMethod.invoke(screen,0));
+                int floor=Math.min(0,viewport(screen)-5-(Integer)heightMethod.invoke(screen,0));
                 GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
                 prepare(screen,0,floor);screen.drawScreen(-100,-100,0);
                 check(GL11.glGetError()==GL11.GL_NO_ERROR,"localized scaled settings renders without GL error");
@@ -127,7 +149,7 @@ public class AdninUiRenderTest {
             screen.onGuiClosed();
             for(int texture:textureNames)check(!GL11.glIsTexture(texture),"menu close deletes actual GL texture "+texture);
             check(GL11.glGetError()==GL11.GL_NO_ERROR,"real close cleanup has no GL error");
-            System.out.println("Real GUI pbuffer render: "+checks+" checks, all seven panels at top/bottom in three languages, 70/140 percent, no game/config/network.");
+            System.out.println("Real GUI pbuffer render: "+checks+" checks, all seven panels at top/bottom in three languages, 10/70/140 percent, no game/config/network.");
         } finally {try {AdninUi.dispose();} finally {buffer.destroy();}}
     }
 }

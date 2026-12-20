@@ -79,6 +79,10 @@ def execute(test,final,report,profile,nasm):
             test.assertEqual(proc(hwnd,0x200,0x99,0x88),result(hwnd,0x200,0x99,0x88))
             test.assertEqual(d(state),1)
         return result(hwnd,msg,wp,lp)
+    def forwarded(previous,hwnd,msg,wp,lp):
+        events.append(('forwarded',previous,hwnd,msg,wp,lp))
+        test.assertEqual(previous, q(base+p['original']))
+        return result(hwnd,msg,wp,lp)
     def result(hwnd,msg,wp,lp):return (hwnd ^ (msg<<24) ^ wp ^ lp ^ 0xFEDCBA9800000000)&0xffffffffffffffff
     proc=C.WINFUNCTYPE(Q,Q,D,Q,Q)(base+section['rva']+meta['inputProc'])
     def send(hwnd,msg,wp,lp,flags,timeout,out):
@@ -104,13 +108,14 @@ def execute(test,final,report,profile,nasm):
     iats=dict(module=0x12f1c8 if lunar else 0x132148,getproc=0x12f1c0 if lunar else 0x132140,
               tick=0x12f1f0 if lunar else 0x132170,pid=0x12f200 if lunar else 0x132180,
               tid=0x12f220 if lunar else 0x132230,get=0x12f658 if lunar else 0x132660,
-              set=0x12f660 if lunar else 0x132668)
+              set=0x12f660 if lunar else 0x132668,forward=0x12f680 if lunar else 0x132630)
     q(base+iats['module'],callback(Q,[P],lambda name:0x1111))
     q(base+iats['getproc'],callback(Q,[Q,C.c_char_p],lambda module,name:0 if model.get('missing')==name else apis[name]))
     q(base+iats['tick'],callback(Q,[],lambda:model['tick']))
     q(base+iats['pid'],callback(D,[],lambda:12345))
     q(base+iats['tid'],callback(D,[],lambda:model['tid']))
     q(base+iats['get'],callback(Q,[Q,I],get_long));q(base+iats['set'],callback(Q,[Q,I,Q],set_long))
+    q(base+iats['forward'],callback(Q,[Q,Q,D,Q,Q],forwarded))
     stub(0x10f90 if lunar else 0x10d40,callback(Q,[],lambda:model['candidate']))
     stub(p['proc'],callback(Q,[Q,D,Q,Q],native))
     if not lunar:stub(0x12240,callback(Q,[],lambda:events.append(('compat-init-tail',)) or 0x55))
@@ -140,6 +145,10 @@ def execute(test,final,report,profile,nasm):
         test.assertEqual(win(0x101)['proc'],0x2002);test.assertEqual(q(base+p['original']),0x1001)
         test.assertFalse(any(e[0]=='set-long' for e in events));test.assertEqual(detach(),0)
         test.assertFalse(any(e[0]=='send' for e in events))
+        # A foreign outer owner may retain our callback but it only forwards game input.
+        events.clear()
+        test.assertEqual(proc(0x101,0x102,0x9abc,0xfedcba9876543210),result(0x101,0x102,0x9abc,0xfedcba9876543210))
+        test.assertEqual(events,[('forwarded',0x1001,0x101,0x102,0x9abc,0xfedcba9876543210)])
         win(0x101)['proc']=ours;test.assertEqual(detach(),1)
         test.assertEqual(win(0x101)['proc'],0x1001);test.assertEqual(q(base+p['hwnd']),0)
         test.assertEqual(d(state+4),3);events.clear();tick();test.assertEqual(events,[])

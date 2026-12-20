@@ -24,6 +24,7 @@ def verify_forge_free(directory):
         raise RuntimeError('Missing compiled runtime classes')
     return checked
 
+
 def run_java_tests(jdk, out):
     """Offline/loopback tests; add installed transitive jars for no-init linkage."""
     cp=(out/'java-runtime/runtime-classpath.txt').read_text(encoding='utf8').strip()
@@ -41,7 +42,7 @@ def run_java_tests(jdk, out):
     test_cp=os.pathsep.join([str(out/'java-runtime'), cp, *additions])
     testout=out/'test-java'; testout.mkdir(exist_ok=True)
     names=('AdninLanguageTest','AdninMessagesTest','AdninScaffoldPortTest','AdninEaglePortTest','AdninApiTest','AdninOutputTest','AdninMetricsTest','AdninColumnOrderTest','AdninColumnSettingsTest','AdninUrchinCacheTest','AdninUrchinWorkerTest','AdninFeaturePolicyTest','AdninFeaturePresentationTest','AdninTabEligibilityTest','AdninFeatureLinkageTest','AdninBootstrapVerify',
-           'AdninAnticheatCoreTest','AdninAnticheatSettingsTest','AdninClientSoundsTest','AdninPacketLogConcurrencyTest','AdninPacketLogAccessorTest','AdninPartyQueueQueryTest','AdninPartyQueueScopeTest','AdninModuleIntegrationTest','AdninUiInteractionTest','AdninReplayTest','AdninReplayProfilesTest','AdninReplayApiTest','AdninOutputCategoriesTest','AdninBotCacheTest','AdninResourceLifecycleTest','AdninSharedConfigTest')
+           'AdninAnticheatCoreTest','AdninAnticheatSettingsTest','AdninClientSoundsTest','AdninPacketLogConcurrencyTest','AdninPacketLogAccessorTest','AdninPartyQueueQueryTest','AdninPartyQueueScopeTest','AdninModuleIntegrationTest','AdninUiInteractionTest','AdninGlassTabsTest','AdninReplayTest','AdninReplayProfilesTest','AdninReplayApiTest','AdninOutputCategoriesTest','AdninResourceLifecycleTest','AdninSharedConfigTest')
     sources=[ROOT/'tests/java'/(name+'.java') for name in names]
     compiler=subprocess.run([str(jdk/'bin/javac.exe'),'-J-Duser.language=en','-J-Dfile.encoding=UTF-8','--release','8','-encoding','UTF-8','-proc:none',
                              '-cp',test_cp,'-d',str(testout),*[str(source) for source in sources]],
@@ -57,8 +58,8 @@ def run_java_tests(jdk, out):
                  ('AdninFeatureLinkageTest',[out/'java-runtime/AdninAnticheat.class']),
                  ('AdninFeatureLinkageTest',[out/'java-runtime/AdninClientSounds.class']),
                  ('AdninAnticheatCoreTest',[]),('AdninAnticheatSettingsTest',[]),
-                 ('AdninClientSoundsTest',[]),('AdninPacketLogConcurrencyTest',[]),('AdninPacketLogAccessorTest',[]),('AdninPartyQueueQueryTest',[]),('AdninPartyQueueScopeTest',[]),('AdninModuleIntegrationTest',[]),('AdninUiInteractionTest',[]),('AdninReplayTest',[]),('AdninReplayProfilesTest',[]),('AdninReplayApiTest',[]),('AdninOutputCategoriesTest',[]),
-                 ('AdninBotCacheTest',[]),('AdninResourceLifecycleTest',[]),('AdninSharedConfigTest',[]),('AdninBootstrapVerify',[out/'java-runtime',*report['helperOrder']])]
+                 ('AdninClientSoundsTest',[]),('AdninPacketLogConcurrencyTest',[]),('AdninPacketLogAccessorTest',[]),('AdninPartyQueueQueryTest',[]),('AdninPartyQueueScopeTest',[]),('AdninModuleIntegrationTest',[]),('AdninUiInteractionTest',[]),('AdninGlassTabsTest',[]),('AdninReplayTest',[]),('AdninReplayProfilesTest',[]),('AdninReplayApiTest',[]),('AdninOutputCategoriesTest',[]),
+                 ('AdninResourceLifecycleTest',[]),('AdninSharedConfigTest',[]),('AdninBootstrapVerify',[out/'java-runtime',*report['helperOrder']])]
     transcript=['Java tests use offline fixtures and a loopback HTTP server; no game messages or real API keys.',
                 'Linkage uses locally installed log4j-api and fastutil when present.']
     for name, extra in invocations:
@@ -208,12 +209,13 @@ def main():
         raise RuntimeError('The application icon must contain the seven reviewed sizes')
     (out/'generated/adnin-payload.rc').write_text(
         '101 RCDATA "'+final.as_posix()+'"\n102 RCDATA "'+compat_final.as_posix()+'"\n103 RCDATA "'+forge_final.as_posix()+'"\n201 ICON "'+icon_path.as_posix()+'"\n'
-        '202 RCDATA "'+(ROOT/'resources/THIRD_PARTY_NOTICES.txt').as_posix()+'"\n', encoding='utf8')
+        '202 RCDATA "'+(ROOT/'resources/THIRD_PARTY_NOTICES.txt').as_posix()+'"\n',
+        encoding='utf8')
     run([args.cmake,'-S',ROOT,'-B',out,'-G','Ninja','-DCMAKE_MAKE_PROGRAM='+args.ninja.as_posix(),
          '-DCMAKE_CXX_COMPILER='+(args.toolchain/'bin/clang++.exe').as_posix(),
          '-DCMAKE_RC_COMPILER='+(args.toolchain/'bin/x86_64-w64-mingw32-windres.exe').as_posix(),
          '-DPython3_EXECUTABLE='+Path(sys.executable).as_posix(),
-         '-DADNIN_TEST_WORK_DIRECTORY='+(ROOT.parents[1]/'work/adnin-injector-tests').as_posix(),
+         '-DADNIN_TEST_WORK_DIRECTORY='+(out/'test-work/injector').as_posix(),
          '-DCMAKE_BUILD_TYPE=Release'])
     run([args.cmake,'--build',out])
     import pefile
@@ -254,6 +256,7 @@ def main():
     run([sys.executable,ROOT/'tests/test_headers.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
     run([sys.executable,ROOT/'tests/test_ui_lifecycle.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
     run([sys.executable,ROOT/'tests/test_game_tick.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
+    run([sys.executable,ROOT/'tests/test_bed_alert.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
     run([sys.executable,ROOT/'tests/test_ui_input_lifecycle.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
     run([sys.executable,ROOT/'tests/test_ui_performance_equivalence.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
     run([sys.executable,ROOT/'tests/test_party_queue_adapter.py','--jdk',args.jdk,'--classes',out/'java-runtime'])
@@ -283,7 +286,8 @@ def main():
     run([sys.executable,ROOT/'tests/test_native_forge.py','--build',out])
     artifacts=[]
     for file in (final,compat_final,forge_final,executable):
-        artifacts.append(dict(file=file.name,bytes=file.stat().st_size,sha256=hashlib.sha256(file.read_bytes()).hexdigest()))
+        with file.open('rb') as stream:
+            artifacts.append(dict(file=file.name,bytes=file.stat().st_size,sha256=hashlib.file_digest(stream,'sha256').hexdigest()))
     if source_inputs != runtime_build.source_hashes(ROOT):
         raise RuntimeError('Production sources changed during the build; rerun for a coherent release')
     report=dict(formatVersion=2,nativeSource='Reviewed native image assembly with targeted Java bridges; not a complete C++ rewrite',nativeFunctionsPreserved=2493,
@@ -300,7 +304,8 @@ def main():
                 mellowEagleSourceCommit='17ef9b7466754a33ee8c8ed87fa7ea717573d775',
                 mellowSkinSourceCommit='17ef9b7466754a33ee8c8ed87fa7ea717573d775',
                 legacySkinResolutionRetired=True,skinUsesLocalTextureMetadata=True,
-                interfaceLanguages=['en','zh_CN','zh_TW'],interfaceScalePercent=[70,140],
+                interfaceLanguages=['en','zh_CN','zh_TW'],interfaceScalePercent=[10,140],
+                configRenderer='native-opengl', browserRuntimeRequired=False, releaseVersion='v26',
                 iconSizes=icon_sizes,iconSha256=hashlib.sha256(icon_data).hexdigest(),artifacts=artifacts,
                 runtimePayloads=runtimes,sourceInputsSha256=source_inputs,
                 supportedClients=['Lunar 1.8.9','Badlion 1.8.9','Forge 1.8.9','Vanilla 1.8.9'])

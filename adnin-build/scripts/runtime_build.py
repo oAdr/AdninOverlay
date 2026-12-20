@@ -116,7 +116,7 @@ def verify_embedded(image, entries, binary_directory):
 def source_hashes(root):
     root = Path(root)
     result = {}
-    extensions = {'.java','.cpp','.h','.hpp','.asm','.inc','.py','.ps1','.json'}
+    extensions = {'.java','.cpp','.h','.hpp','.asm','.inc','.py','.ps1','.json','.ts','.tsx','.css'}
     for directory in ('src','scripts','resources'):
         for path in sorted((root / directory).rglob('*')):
             if path.is_file() and path.suffix in extensions and '__pycache__' not in path.parts:

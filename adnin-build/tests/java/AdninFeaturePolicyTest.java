@@ -25,8 +25,9 @@ public final class AdninFeaturePolicyTest {
         String gui = text(source.resolve("AdninGui4.java"));
         String featureSource = text(source.resolve("AdninFeatures.java"));
         check(matches(gui, "public\\s+static\\s+String\\s+api_urchin\\s*=\\s*\"\"\\s*;"), "Urchin key default must be blank");
-        check(matches(gui, "public\\s+static\\s+String\\s+botDenickerUrl\\s*=\\s*\"\"\\s*;"), "Bot URL default must be blank");
-        check(matches(gui, "public\\s+static\\s+boolean\\s+botDenicker\\s*=\\s*false\\s*;"), "Bot default must be disabled");
+        check(!gui.contains("botDenickerUrl") && !text(source.resolve("AdninApi.java")).contains("fetchBot("),
+                "Removed provider has no UI setting or HTTP method");
+        check(AdninGui4.nativeBotProfile("Fixture").isEmpty(), "Native ABI callback never resolves a Bot profile");
         check(matches(gui, "public\\s+static\\s+boolean\\s+chatOutput\\s*=\\s*false\\s*;"), "Party output default must be disabled");
         for (String provider : new String[]{"hypixel", "seraph", "aurora", "urchin"}) {
             check(matches(gui, "public\\s+static\\s+String\\s+api_" + provider + "\\s*=\\s*\"\"\\s*;"),
@@ -41,26 +42,20 @@ public final class AdninFeaturePolicyTest {
                 "Urchin worker preserves the classified error category");
         check(featureSource.contains("AdninApi.urchinErrorMessage("),
                 "Urchin chat uses fixed safe messages rather than exception text");
-        check(featureSource.contains("boolean changedBot = !url.equals(urlSnapshot) || botSnapshot != AdninGui4.botDenicker"),
-                "Nick/Denick cache identity is not invalidated by a world transition");
-        check(!featureSource.contains("changedBot = changedWorld || !url.equals(urlSnapshot)"),
-                "Nick/Denick cache does not treat each new world as a new provider");
-        check(featureSource.contains("botCache.clear(); botProfiles.clear()")
-                && featureSource.contains("candidateTimes.clear()"),
-                "Nick/Denick cache is still cleared when its URL or enable setting changes");
         int diagnosticsStart = featureSource.indexOf("private static void writeDiagnostics()");
         int diagnosticsEnd = featureSource.indexOf("\n    private ", diagnosticsStart + 1);
         int nextPublic = featureSource.indexOf("\n    public ", diagnosticsStart + 1);
         if (diagnosticsEnd < 0 || nextPublic >= 0 && nextPublic < diagnosticsEnd) diagnosticsEnd = nextPublic;
         check(diagnosticsStart >= 0 && diagnosticsEnd > diagnosticsStart, "Diagnostic method is present");
         String diagnostics = featureSource.substring(diagnosticsStart, diagnosticsEnd);
-        HashSet<String> diagnosticNames = new HashSet<String>(Arrays.asList("initialized", "ticks", "apiCompleted",
+        HashSet<String> diagnosticNames = new HashSet<String>(Arrays.asList("initialized", "configHostStatus", "ticks", "apiCompleted",
                 "nativeEvents", "tagRowsDrawn", "matchStarts", "urchinSucceeded", "urchinFailed", "urchinLastError"));
         Matcher fields = Pattern.compile("p\\.setProperty\\(\"([^\"]+)\",\\s*([^;]+)\\);").matcher(diagnostics);
         while (fields.find()) {
             check(diagnosticNames.remove(fields.group(1)), "Diagnostic fields contain only approved counters and fixed error categories");
             String value = fields.group(2);
             check(value.equals("\"true\"") || value.equals("urchinLastError")
+                    || (fields.group(1).equals("configHostStatus") && value.equals("\"native-opengl-v26\""))
                     || value.equals("Long.toString(matchStarts.get())")
                     || value.matches("(?:Long|Integer)\\.toString\\([A-Za-z]+\\)"),
                     "Diagnostic values never contain a player, API key, or URL");
@@ -88,66 +83,28 @@ public final class AdninFeaturePolicyTest {
         }
         check(moduleKeys.isEmpty(), "All approved module diagnostics are present");
         Class<?> features = Class.forName("AdninFeatures", true, AdninFeaturePolicyTest.class.getClassLoader());
-        Field requestedField = features.getDeclaredField("requested"); requestedField.setAccessible(true);
         Field queueField = features.getDeclaredField("requests"); queueField.setAccessible(true);
-        Field cacheField = features.getDeclaredField("CACHE_MS"); cacheField.setAccessible(true);
-        Map<String, Long> requested = (Map<String, Long>) requestedField.get(null);
         BlockingQueue<String[]> queue = (BlockingQueue<String[]>) queueField.get(null);
-        Method schedule = features.getDeclaredMethod("schedule", String.class, String.class, String.class, String.class, long.class);
-        schedule.setAccessible(true);
         Method currentJob = features.getDeclaredMethod("currentJob", String[].class); currentJob.setAccessible(true);
         Method matchStarted = features.getDeclaredMethod("matchStarted"); matchStarted.setAccessible(true);
-        Field generation = field(features, "generation"), botGeneration = field(features, "botGeneration");
+        Field generation = field(features, "generation");
         Field currentMatch = field(features, "currentMatch");
         AtomicLong matchStarts = (AtomicLong) field(features, "matchStarts").get(null);
         Deque<String[]> matchRequests = (Deque<String[]>) field(features, "matchRequests").get(null);
-        int oldGeneration = generation.getInt(null), oldBotGeneration = botGeneration.getInt(null);
+        int oldGeneration = generation.getInt(null);
         long oldMatch = currentMatch.getLong(null), oldStarts = matchStarts.get();
-        long cache = cacheField.getLong(null), now = 1000000L;
-        check(cache == 600000L, "Bot successful lookup cache remains ten minutes");
         try {
-            generation.setInt(null, 7); botGeneration.setInt(null, 11); currentMatch.setLong(null, 42);
-            requested.clear(); queue.clear();
-            schedule.invoke(null, "bot", "UnitPlayer", "UnitPlayer", "https://example.test/?q=<>", now);
-            check(queue.size() == 1, "First Bot lookup enters queue");
-            check(queue.peek().length == 6, "Bot jobs carry the six-field protocol");
-            check("11".equals(queue.peek()[0]), "Bot job captures its independent generation");
-            check("".equals(queue.peek()[5]), "Bot jobs have no match token dependency");
+            generation.setInt(null, 7); currentMatch.setLong(null, 42);
             queue.clear();
-            schedule.invoke(null, "bot", "UNITPLAYER", "UnitPlayer", "https://example.test/?q=<>", now + cache - 1);
-            check(queue.isEmpty(), "Bot success cached until ten minutes");
-            schedule.invoke(null, "bot", "UnitPlayer", "UnitPlayer", "https://example.test/?q=<>", now + cache);
-            check(queue.size() == 1, "Bot success cache expires at ten minutes");
-            requested.clear(); queue.clear();
-            // Seed an error-result Bot stamp and exercise the real scheduler's
-            // timing boundary without initializing a Minecraft world.
-            requested.put("bot:unitplayer", now - cache + 45000L);
-            schedule.invoke(null, "bot", "UnitPlayer", "UnitPlayer", "https://example.test/?q=<>", now + 44999L);
-            check(queue.isEmpty(), "Failed Bot lookup waits through 44,999 ms");
-            schedule.invoke(null, "bot", "UnitPlayer", "UnitPlayer", "https://example.test/?q=<>", now + 45000L);
-            check(queue.size() == 1, "Failed Bot lookup retries at 45,000 ms");
-            check("https://example.test/?q=<>".equals(queue.peek()[4]), "Bot scheduler passes only its captured fixture URL");
-
-            requested.clear(); queue.clear();
-            schedule.invoke(null, "urchin", "UnitPlayer", "UnitPlayer", "unit-test-not-secret", now);
-            schedule.invoke(null, "urchin", "UnitPlayer", "UnitPlayer", "unit-test-not-secret", now + 900000L);
-            check(queue.isEmpty(), "Generic scheduler cannot request Urchin even after its TTL");
-            check(requested.isEmpty(), "Rejected Urchin scheduling cannot create generic cache stamps");
-
             String[] urchin = {"7", "urchin", "UnitPlayer", "UnitPlayer", "unit-test-not-secret", "42"};
-            String[] bot = {"11", "bot", "UnitPlayer", "UnitPlayer", "https://example.test/?q=<>", ""};
+            String[] bot = {"7", "bot", "UnitPlayer", "UnitPlayer", "fixture-key", "42"};
             check(job(currentJob, urchin), "Current Urchin epoch and captured match accepted");
-            check(job(currentJob, bot), "Current Bot epoch accepted independently of match");
+            check(!job(currentJob, bot), "Retired Bot work cannot enter the API worker");
             currentMatch.setLong(null, 43);
             check(job(currentJob, urchin), "Same-key in-flight identity remains reusable across matches");
-            check(job(currentJob, bot), "Match transition does not reject a current Bot job");
             currentMatch.setLong(null, 42);
-            botGeneration.setInt(null, 12);
-            check(job(currentJob, urchin), "Bot settings change does not invalidate Urchin batch");
-            check(!job(currentJob, bot), "Bot settings change rejects old Bot job");
-            botGeneration.setInt(null, 11); generation.setInt(null, 8);
+            generation.setInt(null, 8);
             check(!job(currentJob, urchin), "Urchin key epoch change rejects old credential job");
-            check(job(currentJob, bot), "Urchin key epoch does not invalidate a current Bot job");
             generation.setInt(null, 7);
 
             check(!field(features, "initialized").getBoolean(null), "Policy checks do not initialize Minecraft integration");
@@ -159,7 +116,7 @@ public final class AdninFeaturePolicyTest {
             matchStarted.invoke(null);
             check(matchStarts.get() == 101, "Native match callback advances AtomicLong serial once");
             check(currentMatch.getLong(null) == 42, "Native callback leaves active client-thread match untouched");
-            check(generation.getInt(null) == 7 && botGeneration.getInt(null) == 11, "Native callback cannot alter credential epochs");
+            check(generation.getInt(null) == 7, "Native callback cannot alter credential epoch");
             check(queue.isEmpty(), "Native callback cannot queue network requests");
             check(matchRequests.size() == 1 && matchRequests.peekFirst() == frozen, "Native callback cannot rebuild frozen roster batch");
             check(!field(features, "initialized").getBoolean(null), "Native callback does not start API worker");
@@ -169,11 +126,10 @@ public final class AdninFeaturePolicyTest {
             check(features.getDeclaredField("pendingSave").getType() == java.util.concurrent.atomic.AtomicReference.class,
                     "Pending config writes use atomic compare-and-clear storage");
         } finally {
-            requested.clear(); queue.clear(); matchRequests.clear();
-            generation.setInt(null, oldGeneration); botGeneration.setInt(null, oldBotGeneration);
+            queue.clear(); matchRequests.clear(); generation.setInt(null, oldGeneration);
             currentMatch.setLong(null, oldMatch); matchStarts.set(oldStarts);
         }
-        System.out.println("AdninFeaturePolicyTest: " + checks + " checks passed; Bot-only scheduler, independent epochs, Urchin match gates and serial-only native callbacks verified without network or game initialization");
+        System.out.println("AdninFeaturePolicyTest: " + checks + " checks passed; retired provider, Urchin match gates and native callbacks");
     }
 
     private static void providerSelection() {

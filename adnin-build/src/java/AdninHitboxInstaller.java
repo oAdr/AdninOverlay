@@ -12,7 +12,7 @@ public class AdninHitboxInstaller
 implements Runnable {
     @Override
     public void run() {
-        AdninHitboxInstaller.nativeInstallRenderGlobal();
+        if (!AdninGameModules.isStopped()) AdninHitboxInstaller.nativeInstallRenderGlobal();
     }
 
     static void copyRenderGlobalFields(RenderGlobal renderGlobal, RenderGlobal renderGlobal2) throws IllegalAccessException {

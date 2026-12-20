@@ -42,6 +42,7 @@ def execute(test, final, report, profile, nasm):
     section,meta=report['section'],report['metadata'];p=native_game_state.PROFILES[profile]
     ctypes.memmove(base+section['rva'],final[section['offset']:section['offset']+section['size']],section['size'])
     gui=ctypes.c_uint64.from_address(base+(0x1a63a8 if profile=='lunar' else 0x17e428));gui.value=0x12340000
+    tab_active=ctypes.c_uint32.from_address(base+report['stateSection']['rva']+264)
     table=(P*233)();env=(P*1)(ctypes.addressof(table));env_ptr=ctypes.addressof(env)
     keep,events,errors,refs=[],[],[],{}
     state=dict(pending=False,failure=None,next=b'Ingame',heap=False,capacity=15,length=None,nullHeap=False,ack=0)
@@ -122,11 +123,14 @@ def execute(test, final, report, profile, nasm):
         # The mock parser sets the new value inside the call: notification must
         # read the post-parser state, including repeated entry and every exit.
         for raw in (b'Ingame',b'Waiting',b'Ingame',b'Ingame',b'Pregame',b'Ingame',b'Replay',b'Unknown',b'',b'ingame',b'IngameX'):
-            for heap in (False,True):invoke(raw,raw==b'Ingame',heap=heap)
+            for heap in (False,True):
+                invoke(raw,raw==b'Ingame',heap=heap)
+                test.assertEqual(tab_active.value,int(raw==b'Ingame'))
         for opts in (dict(capacity=5),dict(length=5),dict(heap=True,null_heap=True),dict(mc=0),dict(clazz=0)):
             invoke(expected=False,**opts)
         for opts in (dict(pending=True),dict(missing_gui=True),dict(missing_env=True),dict(failure='method-null'),dict(failure='method-error')):
             invoke(expected=None,**opts)
+            test.assertEqual(tab_active.value,1)
             test.assertEqual(state['pending'],bool(opts.get('pending')))
             if opts.get('pending'):test.assertFalse(any(e[0]=='clear' for e in events))
             invoke() # a failed notification must not suppress a later retry

@@ -1,0 +1,15 @@
+AdninOverlay license scope
+
+MIT + NO CLAUDE (MITNC-1.0), text in LICENSES/MITNC-1.0.txt, applies solely
+to the independently authored publication prose owned by oAdr in:
+- Root README.md (original prose only, excluding upstream quotations/notices).
+- RELEASE-NOTES-v26.md (original prose only).
+
+This is an explicit allowlist, not a repository-wide license grant.
+All source code, tests, build scripts, evidence, assets, original Frenchify
+material, third-party adaptations, and release binaries are outside this
+MITNC grant. Existing copyright and license notices remain authoritative.
+In particular, Mellow-derived material retains GPLv3. This notice imposes
+no additional restriction on GPL-covered material or the combined program.
+No right is granted to relicense third-party material. Other material with
+no explicit license remains subject to its copyright holder's permissions.

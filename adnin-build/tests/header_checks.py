@@ -219,5 +219,13 @@ def execute(test, final, report, profile, nasm):
             test.assertEqual(invoke(mode)[1], 'Name' if mode == 'new-ref-error' else None)
             test.assertEqual(state['pending'], 'error' in mode)
             test.assertFalse(any(e[0] in ('clear', 'method', 'callback') for e in events))
+        raw.value = b'Stars'
+        struct.pack_into('<16sQQ', column, 0, b'stars', 5, 15)
+        original = bytes(column)
+        test.assertEqual(invoke(missing_gui=True)[1], 'Stars')
+        struct.pack_into('<16sQQ', column, 0, b'stars_new', 9, 15)
+        original = bytes(column)
+        test.assertEqual(invoke(missing_gui=True)[1], 'Stars New')
+        test.assertEqual(invoke()[1], 'translated:Stars New')
     finally:
         kernel.VirtualFree(base, 0, 0x8000)

@@ -5,6 +5,8 @@
     "sha256": "38b680db93a53a47c6b80834f487cc434ec4e7c73606f10c5d2c729be4e8d53c"
   },
   "classes": {
+    "net/minecraft/network/play/server/S23PacketBlockChange": "fv",
+    "net/minecraft/tileentity/TileEntity": "akw",
     "net/minecraft/block/Block": "afh",
     "net/minecraft/block/Block$SoundType": "afh$b",
     "net/minecraft/block/BlockAir": "aey",
@@ -31,6 +33,7 @@
     "net/minecraft/client/renderer/GlStateManager": "bfl",
     "net/minecraft/client/renderer/RenderGlobal": "bfr",
     "net/minecraft/client/renderer/culling/ICamera": "bia",
+    "net/minecraft/client/shader/Framebuffer": "bfw",
     "net/minecraft/entity/Entity": "pk",
     "net/minecraft/entity/EntityLivingBase": "pr",
     "net/minecraft/entity/player/EntityPlayer": "wn",
@@ -63,6 +66,12 @@
     "net/minecraft/world/WorldSettings": "adp"
   },
   "fields": [
+    ["net/minecraft/world/World", "loadedTileEntityList", "Ljava/util/List;", "h"],
+    ["net/minecraft/client/Minecraft", "displayWidth", "I", "d"],
+    ["net/minecraft/client/Minecraft", "displayHeight", "I", "e"],
+    ["net/minecraft/client/shader/Framebuffer", "framebufferWidth", "I", "c"],
+    ["net/minecraft/client/shader/Framebuffer", "framebufferHeight", "I", "d"],
+    ["net/minecraft/client/shader/Framebuffer", "framebufferObject", "I", "f"],
     [
       "net/minecraft/block/Block",
       "stepSound",
@@ -299,6 +308,10 @@
     ]
   ],
   "methods": [
+    ["net/minecraft/tileentity/TileEntity", "getPos", "()Lnet/minecraft/util/BlockPos;", "v"],
+    ["net/minecraft/network/play/server/S23PacketBlockChange", "getBlockPosition", "()Lnet/minecraft/util/BlockPos;", "b"],
+    ["net/minecraft/network/play/server/S23PacketBlockChange", "getBlockState", "()Lnet/minecraft/block/state/IBlockState;", "a"],
+    ["net/minecraft/util/EnumChatFormatting", "getTextWithoutFormattingCodes", "(Ljava/lang/String;)Ljava/lang/String;", "a"],
     [
       "net/minecraft/network/play/server/S02PacketChat",
       "getChatComponent",
@@ -395,6 +408,9 @@
       "()Lnet/minecraft/client/Minecraft;",
       "A"
     ],
+    ["net/minecraft/client/Minecraft", "getFramebuffer", "()Lnet/minecraft/client/shader/Framebuffer;", "b"],
+    ["net/minecraft/client/Minecraft", "toggleFullscreen", "()V", "q"],
+    ["net/minecraft/client/gui/GuiScreen", "doesGuiPauseGame", "()Z", "d"],
     [
       "net/minecraft/client/Minecraft",
       "getNetHandler",
@@ -523,6 +539,12 @@
     ],
     [
       "net/minecraft/client/gui/GuiScreen",
+      "handleKeyboardInput",
+      "()V",
+      "l"
+    ],
+    [
+      "net/minecraft/client/gui/GuiScreen",
       "handleMouseInput",
       "()V",
       "k"
@@ -586,6 +608,18 @@
       "getPlayerTeam",
       "()Lnet/minecraft/scoreboard/ScorePlayerTeam;",
       "i"
+    ],
+    [
+      "net/minecraft/client/renderer/GlStateManager",
+      "setActiveTexture",
+      "(I)V",
+      "g"
+    ],
+    [
+      "net/minecraft/client/renderer/GlStateManager",
+      "enableTexture2D",
+      "()V",
+      "w"
     ],
     [
       "net/minecraft/client/renderer/GlStateManager",

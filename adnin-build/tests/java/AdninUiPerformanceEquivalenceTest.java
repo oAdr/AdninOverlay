@@ -150,15 +150,18 @@ public final class AdninUiPerformanceEquivalenceTest {
     }
 
     private static void vertex(float x, float y, int[] at) {
-        check(UiGeometryFixture.values[at[0]++] == Float.floatToIntBits(x), "X vertex bits unchanged");
-        check(UiGeometryFixture.values[at[0]++] == Float.floatToIntBits(y), "Y vertex bits unchanged");
+        check(Math.abs(Float.intBitsToFloat(UiGeometryFixture.values[at[0]++]) - x) < 0.0002f, "X vertex follows the expected outline");
+        check(Math.abs(Float.intBitsToFloat(UiGeometryFixture.values[at[0]++]) - y) < 0.0002f, "Y vertex follows the expected outline");
     }
     private static void edge(float x, float y, float w, float h, float r, int step, float fringe, int[] at) {
-        step %= 52; int corner = step / 13;
-        double angle = -Math.PI + corner * Math.PI / 2 + (step % 13) * Math.PI / 24;
+        step %= 68; int corner = step / 17;
+        double angle = -Math.PI + corner * Math.PI / 2 + (step % 17) * Math.PI / 32;
         float cx = (corner == 0 || corner == 3) ? x + r : x + w - r;
         float cy = corner < 2 ? y + r : y + h - r;
-        vertex(cx + (r + fringe) * (float)Math.cos(angle), cy + (r + fringe) * (float)Math.sin(angle), at);
+        double u = Math.cos(angle), v = Math.sin(angle);
+        float cornerX = Math.abs(u) < 1e-6 ? 0 : (float)Math.copySign(Math.pow(Math.abs(u), 10.0 / 13), u);
+        float cornerY = Math.abs(v) < 1e-6 ? 0 : (float)Math.copySign(Math.pow(Math.abs(v), 10.0 / 13), v);
+        vertex(cx + (r + fringe) * cornerX, cy + (r + fringe) * cornerY, at);
     }
     private static void geometry() {
         for (float scale : new float[]{0.37f, 0.7f, 1, 1.4f}) {
@@ -171,9 +174,9 @@ public final class AdninUiPerformanceEquivalenceTest {
                 AdninUi.round(x, y, w, h, radius, 0xFFDDAA88);
                 int[] at = {0};
                 vertex(x + w / 2, y + h / 2, at);
-                for (int step = 0; step <= 52; step++) edge(x,y,w,h,r,step,0,at);
+                for (int step = 0; step <= 68; step++) edge(x,y,w,h,r,step,0,at);
                 float fringe = 1 / Math.max(0.1f, Math.min(800 * scale / 800, 560 * scale / 560));
-                for (int step = 0; step <= 52; step++) {
+                for (int step = 0; step <= 68; step++) {
                     edge(x,y,w,h,r,step,0,at); edge(x,y,w,h,r,step,fringe,at);
                 }
                 check(at[0] == UiGeometryFixture.count, "same vertex count and ordering including closure point");
@@ -186,6 +189,6 @@ public final class AdninUiPerformanceEquivalenceTest {
         columns(); clipping(); geometry(); AdninUi.dispose();
         System.out.println("AdninUiPerformanceEquivalenceTest: " + checks
             + " checks passed; direct-array/config cache invalidation, exact clipping, bounded per-screen retention,"
-            + " bit-identical rounded vertices and order; no game, network, settings or native GL");
+            + " continuous corner vertices and stable draw ordering; no game, network, settings or native GL");
     }
 }

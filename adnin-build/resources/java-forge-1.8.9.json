@@ -2570,6 +2570,18 @@
     ],
     [
       "net/minecraft/client/Minecraft",
+      "displayHeight",
+      "I",
+      "field_71440_d"
+    ],
+    [
+      "net/minecraft/client/Minecraft",
+      "displayWidth",
+      "I",
+      "field_71443_c"
+    ],
+    [
+      "net/minecraft/client/Minecraft",
       "fontRendererObj",
       "Lnet/minecraft/client/gui/FontRenderer;",
       "field_71466_p"
@@ -2645,6 +2657,24 @@
       "serverIP",
       "Ljava/lang/String;",
       "field_78845_b"
+    ],
+    [
+      "net/minecraft/client/shader/Framebuffer",
+      "framebufferHeight",
+      "I",
+      "field_147618_d"
+    ],
+    [
+      "net/minecraft/client/shader/Framebuffer",
+      "framebufferObject",
+      "I",
+      "field_147616_f"
+    ],
+    [
+      "net/minecraft/client/shader/Framebuffer",
+      "framebufferWidth",
+      "I",
+      "field_147621_c"
     ],
     [
       "net/minecraft/entity/Entity",
@@ -2768,6 +2798,12 @@
     ],
     [
       "net/minecraft/world/World",
+      "loadedTileEntityList",
+      "Ljava/util/List;",
+      "field_147482_g"
+    ],
+    [
+      "net/minecraft/world/World",
       "playerEntities",
       "Ljava/util/List;",
       "field_73010_i"
@@ -2830,6 +2866,12 @@
     ],
     [
       "net/minecraft/client/Minecraft",
+      "getFramebuffer",
+      "()Lnet/minecraft/client/shader/Framebuffer;",
+      "func_147110_a"
+    ],
+    [
+      "net/minecraft/client/Minecraft",
       "getMinecraft",
       "()Lnet/minecraft/client/Minecraft;",
       "func_71410_x"
@@ -2857,6 +2899,12 @@
       "isSingleplayer",
       "()Z",
       "func_71356_B"
+    ],
+    [
+      "net/minecraft/client/Minecraft",
+      "toggleFullscreen",
+      "()V",
+      "func_71352_k"
     ],
     [
       "net/minecraft/client/audio/SoundHandler",
@@ -2950,6 +2998,12 @@
     ],
     [
       "net/minecraft/client/gui/GuiScreen",
+      "doesGuiPauseGame",
+      "()Z",
+      "func_73868_f"
+    ],
+    [
+      "net/minecraft/client/gui/GuiScreen",
       "drawDefaultBackground",
       "()V",
       "func_146276_q_"
@@ -2959,6 +3013,12 @@
       "drawScreen",
       "(IIF)V",
       "func_73863_a"
+    ],
+    [
+      "net/minecraft/client/gui/GuiScreen",
+      "handleKeyboardInput",
+      "()V",
+      "func_146282_l"
     ],
     [
       "net/minecraft/client/gui/GuiScreen",
@@ -3046,6 +3106,12 @@
     ],
     [
       "net/minecraft/client/renderer/GlStateManager",
+      "enableTexture2D",
+      "()V",
+      "func_179098_w"
+    ],
+    [
+      "net/minecraft/client/renderer/GlStateManager",
       "popMatrix",
       "()V",
       "func_179121_F"
@@ -3061,6 +3127,12 @@
       "scale",
       "(FFF)V",
       "func_179152_a"
+    ],
+    [
+      "net/minecraft/client/renderer/GlStateManager",
+      "setActiveTexture",
+      "(I)V",
+      "func_179138_g"
     ],
     [
       "net/minecraft/client/renderer/GlStateManager",
@@ -3237,6 +3309,18 @@
       "func_179841_c"
     ],
     [
+      "net/minecraft/network/play/server/S23PacketBlockChange",
+      "getBlockPosition",
+      "()Lnet/minecraft/util/BlockPos;",
+      "func_179827_b"
+    ],
+    [
+      "net/minecraft/network/play/server/S23PacketBlockChange",
+      "getBlockState",
+      "()Lnet/minecraft/block/state/IBlockState;",
+      "func_180728_a"
+    ],
+    [
       "net/minecraft/network/play/server/S29PacketSoundEffect",
       "getSoundName",
       "()Ljava/lang/String;",
@@ -3303,6 +3387,12 @@
       "func_96534_i"
     ],
     [
+      "net/minecraft/tileentity/TileEntity",
+      "getPos",
+      "()Lnet/minecraft/util/BlockPos;",
+      "func_174877_v"
+    ],
+    [
       "net/minecraft/util/BlockPos",
       "down",
       "()Lnet/minecraft/util/BlockPos;",
@@ -3349,6 +3439,12 @@
       "getColorIndex",
       "()I",
       "func_175746_b"
+    ],
+    [
+      "net/minecraft/util/EnumChatFormatting",
+      "getTextWithoutFormattingCodes",
+      "(Ljava/lang/String;)Ljava/lang/String;",
+      "func_110646_a"
     ],
     [
       "net/minecraft/util/IChatComponent",
@@ -216255,7 +216351,7 @@
     "forgeResource": "deobfuscation_data-1.8.9.lzma",
     "forgeMappingSha256": "01ad29318a6161d42af28bc8bc8c359a3b16211b21f5f0e1dc5b96587efe6825",
     "compatibilityMappingResource": "resources/java-compat-1.8.9.json",
-    "compatibilityMappingSha256": "3c3cc4108818eb11002a013056f1d979b3b9cf353828a8d0675f4f45db821b24",
+    "compatibilityMappingSha256": "07d931983260489ad3dcbd36feb49d7b63429fb340c14b2698194e190786ce62",
     "vanillaJarSha256": "14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298",
     "targetNamespace": "Forge 1.8.9 named classes with SRG members",
     "fieldDescriptors": "Read from the matching vanilla 1.8.9 client class declarations",

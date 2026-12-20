@@ -1,4 +1,4 @@
-"""Pinned input subclass lifecycle hooks; original message handling is unchanged."""
+"""Pinned input subclass lifecycle hooks with pass-through after deactivation."""
 import struct
 
 MAGIC = b'ADNINP01'
@@ -49,6 +49,7 @@ def reviewed_patches(pe, profile, code_rva, meta, state_rva, require):
                 stateRva=state_rva+64, activeCounterRva=state_rva+64,
                 privateMessage='registered, HWND identity and token validated',
                 destroyMessage=0x82, detachTimeoutMs=50, maintenanceIntervalMs=1000,
-                ordinaryMessages='active counter and original handler only; all arguments and results preserved',
-                unload='only after window-thread detach acknowledgement and zero active callbacks; otherwise retain DLL',
+                ordinaryMessages='forward through overlay while active and directly to the game when stopped',
+                stopFlagRva=state_rva+156,
+                unload='native code remains mapped until process exit even after input detachment',
                 originalHandlerModified=False, gameRuntimeTested=False)

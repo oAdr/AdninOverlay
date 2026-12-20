@@ -3,7 +3,7 @@ import net.minecraft.client.gui.FontRenderer;
 /** Short labels only for the native Overlay header callsites, never player data. */
 public final class AdninHeaders {
     private static final String[][] LABELS = {
-        {"Name", "玩家", "玩家"}, {"Stars", "星级", "星級"},
+        {"Name", "玩家", "玩家"}, {"Stars", "星级", "星級"}, {"Stars New", "新版星级", "新版星級"},
         {"Wins", "胜场", "勝場"}, {"Finals", "终杀", "終殺"},
         {"Beds", "拆床", "拆床"}, {"Requeue%", "重排率", "重排率"},
         {"Kills", "击杀", "擊殺"}, {"Seen", "遇见", "遇見"},

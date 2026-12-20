@@ -6,8 +6,11 @@
  *  net.minecraft.client.gui.GuiIngame
  */
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiIngame;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.settings.KeyBinding;
 
 public class AdninIngameGui
 extends GuiIngame {
@@ -58,6 +61,47 @@ extends GuiIngame {
         AdninGameModules.tick(this.mcInstance);
         AdninGameModules.drawSessionHud(this.mcInstance, SESSION_STATS_TICK);
     }
+
+    // BEGIN LUNAR HUD BRIDGE
+    private Object tabGlassWorld;
+
+    // Lunar calls this bridge on the world framebuffer ahead of its cached HUD.
+    public void bridge$renderTooltip$v1_8(ScaledResolution resolution, float partialTicks) {
+        super.renderTooltip(resolution, partialTicks);
+        if (tabGlassWorld != mcInstance.theWorld) {
+            tabGlassWorld = mcInstance.theWorld;
+            AdninTabOverlayNative.clearDeferredGlass();
+        }
+        boolean visible = false;
+        if (!AdninGameModules.isStopped() && AdninGui4.tabOverlay && AdninTabOverlayNative.enabled && tabGlassWorld != null
+                && !mcInstance.gameSettings.hideGUI && LunarTabKey.test != null) {
+            try {
+                visible = Boolean.TRUE.equals(LunarTabKey.test.invoke(this, mcInstance.gameSettings.keyBindPlayerList));
+            } catch (ReflectiveOperationException | RuntimeException unavailable) {
+                // Keep the cache's original inline glass when Lunar changes this bridge.
+            }
+        }
+        AdninTabOverlayNative.drawDeferredGlass(visible);
+    }
+
+    private static final class LunarTabKey {
+        static final Method test = find();
+
+        private static Method find() {
+            try {
+                for (Method method : GuiIngame.class.getDeclaredMethods()) {
+                    if (!method.getName().endsWith("$lunar$isTabKeyDown") || method.getReturnType() != boolean.class) continue;
+                    Class<?>[] parameters = method.getParameterTypes();
+                    if (parameters.length == 1 && parameters[0] == KeyBinding.class) {
+                        method.setAccessible(true);
+                        return method;
+                    }
+                }
+            } catch (RuntimeException | LinkageError unavailable) { }
+            return null;
+        }
+    }
+    // END LUNAR HUD BRIDGE
 
     private static native void nativeSessionStatsTick();
 }

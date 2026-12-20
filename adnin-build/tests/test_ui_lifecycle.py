@@ -76,11 +76,33 @@ BODIES = {
     ('glIsEnabled', '(I)Z'): 'return true;',
     ('glPushClientAttrib', '(I)V'): 'GpuFixture.clientDepth++;',
     ('glPopClientAttrib', '()V'): 'GpuFixture.clientDepth--;GpuFixture.require(GpuFixture.clientDepth>=0,"Client attribute balance");',
+    # The synthetic GL only measures font texture allocation. Model an
+    # unavailable shader here and exercise glass rendering in the real Pbuffer.
+    ('glCreateShader', '(I)I'): 'return 0;',
+}
+UNAVAILABLE_GLASS = {
+    ('glShaderSource', '(ILjava/lang/CharSequence;)V'),
+    ('glCompileShader', '(I)V'), ('glGetShaderi', '(II)I'),
+    ('glCreateProgram', '()I'), ('glAttachShader', '(II)V'),
+    ('glLinkProgram', '(I)V'), ('glGetProgrami', '(II)I'),
+    ('glGetUniformLocation', '(ILjava/lang/CharSequence;)I'),
+    ('glDeleteProgram', '(I)V'), ('glDeleteShader', '(I)V'),
+    ('glCopyTexSubImage2D', '(IIIIIIII)V'), ('glUniform4f', '(IFFFF)V'),
+    ('glUniform2f', '(IFF)V'), ('glUniform1f', '(IF)V'),
+    ('glUniform2', '(ILjava/nio/FloatBuffer;)V'), ('glViewport', '(IIII)V'),
+    ('glGetBoolean', '(ILjava/nio/ByteBuffer;)V'),
+    ('getCapabilities', '()Lorg/lwjgl/opengl/ContextCapabilities;'),
+    ('glBindFramebuffer', '(II)V'), ('glGenFramebuffers', '()I'),
+    ('glFramebufferTexture2D', '(IIIII)V'), ('glCheckFramebufferStatus', '(I)I'),
+    ('glBlitFramebuffer', '(IIIIIIIIII)V'), ('glDeleteFramebuffers', '(I)V'),
+    ('glReadBuffer', '(I)V'),
+    ('glIsFramebuffer', '(I)Z'), ('glGetError', '()I'), ('glBindBuffer', '(II)V'),
+    ('glBindSampler', '(II)V'), ('glUniform1i', '(II)V'),
 }
 NOOPS = {'glEnable', 'glBegin', 'glTexCoord2f', 'glVertex2f', 'glEnd', 'glPushAttrib',
-         'glUseProgram', 'glMatrixMode', 'glPushMatrix', 'glScalef', 'glTranslatef',
+         'glUseProgram', 'glMatrixMode', 'glPushMatrix', 'glScalef', 'glTranslatef', 'glRotatef',
          'glDisable', 'glShadeModel', 'glPolygonMode', 'glColorMask', 'glBlendEquation',
-         'glBlendFunc', 'glActiveTexture', 'glTexEnvi', 'glLoadIdentity', 'glPopMatrix',
+         'glBlendFuncSeparate', 'glActiveTexture', 'glTexEnvi', 'glLoadIdentity', 'glPopMatrix',
          'glPopAttrib', 'glScissor', 'glColor4f', 'glLineWidth', 'glTexParameteri', 'glPixelStorei'}
 
 
@@ -98,7 +120,14 @@ def fixtures(bytecode):
         if not ref['owner'].startswith('org/lwjgl/opengl/'):
             continue
         name, desc = ref['name'], ref['descriptor']
+        if ref['tag'] == 9 and ref['owner'] == 'org/lwjgl/opengl/ContextCapabilities' \
+                and name in ('OpenGL21', 'OpenGL30', 'OpenGL33', 'GL_ARB_framebuffer_object',
+                             'GL_ARB_pixel_buffer_object', 'GL_ARB_sampler_objects') and desc == 'Z':
+            methods.setdefault(ref['owner'], []).append('public boolean ' + name + ';')
+            continue
         body = BODIES.get((name, desc))
+        if (name, desc) in UNAVAILABLE_GLASS:
+            body = 'throw new AssertionError("Glass GL unavailable in font fixture");'
         if body is None:
             if name not in NOOPS or not desc.endswith('V'):
                 raise ValueError('Unreviewed GL fixture operation: ' + repr(ref))
@@ -121,7 +150,8 @@ def main():
     parser.add_argument('--java8', type=Path, help='Also test the same production bytecode on this Java 8 executable')
     args = parser.parse_args()
     classes = args.classes.resolve()
-    runtime = str(classes) + os.pathsep + common.default_classpath(ROOT)
+    dependencies = (classes / 'runtime-classpath.txt').read_text(encoding='utf-8').strip()
+    runtime = os.pathsep.join([str(classes), dependencies])
     with tempfile.TemporaryDirectory(prefix='adnin-render-lifecycle-') as directory:
         work = Path(directory)
         sources = [ROOT / 'tests/java/AdninUiLifecycleTest.java']

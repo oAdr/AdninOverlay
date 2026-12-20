@@ -37,6 +37,11 @@ def fixtures(bytecode):
         if not ref['owner'].startswith('org/lwjgl/opengl/'):
             continue
         name, desc = ref['name'], ref['descriptor']
+        if ref['tag'] == 9 and ref['owner'] == 'org/lwjgl/opengl/ContextCapabilities' \
+                and name in ('OpenGL21', 'OpenGL30', 'OpenGL33', 'GL_ARB_framebuffer_object',
+                             'GL_ARB_pixel_buffer_object', 'GL_ARB_sampler_objects') and desc == 'Z':
+            methods.setdefault(ref['owner'], []).append('public boolean ' + name + ';')
+            continue
         inputs, output = desc[1:].split(')')
         types = re.findall(r'L[^;]+;|[IFZ]', inputs)
         body = ''
@@ -45,6 +50,14 @@ def fixtures(bytecode):
                     else 'return a0==34018?2:a0==2976?5888:0;')
         elif name == 'glGenTextures':
             body = 'return ++UiGeometryFixture.texture;'
+        elif name == 'glCreateShader' and desc == '(I)I':
+            body = 'return 0;'
+        elif (name, desc) in {('glGetShaderi', '(II)I'), ('glCreateProgram', '()I'),
+                             ('glGetProgrami', '(II)I'), ('glGetUniformLocation', '(ILjava/lang/CharSequence;)I'),
+                             ('getCapabilities', '()Lorg/lwjgl/opengl/ContextCapabilities;'),
+                             ('glGenFramebuffers', '()I'), ('glCheckFramebufferStatus', '(I)I'),
+                             ('glIsFramebuffer', '(I)Z'), ('glGetError', '()I')}:
+            body = 'throw new AssertionError("Glass GL unavailable in geometry fixture");'
         elif name == 'glIsEnabled':
             body = 'return false;'
         elif name == 'glVertex2f':

@@ -34,7 +34,7 @@ public final class FontRenderer {
 public final class AdninHeadersTest {
     private static int checks;
     private static final String[][] LABELS={
-        {"Name","玩家","玩家"},{"Stars","星级","星級"},{"Wins","胜场","勝場"},
+        {"Name","玩家","玩家"},{"Stars","星级","星級"},{"Stars New","新版星级","新版星級"},{"Wins","胜场","勝場"},
         {"Finals","终杀","終殺"},{"Beds","拆床","拆床"},{"Requeue%","重排率","重排率"},
         {"Kills","击杀","擊殺"},{"Seen","遇见","遇見"},{"Session","本次","本次"},
         {"Ping","延迟","延遲"},{"PingVar","波动","波動"}};
@@ -105,7 +105,8 @@ def main():
     for name in ('AdninHeaders', 'AdninLanguage'):
         if not (classes / (name + '.class')).is_file():
             raise ValueError('Missing production class: ' + name)
-    runtime = str(classes) + os.pathsep + common.default_classpath(ROOT)
+    dependencies = (classes / 'runtime-classpath.txt').read_text(encoding='utf-8').strip()
+    runtime = os.pathsep.join([str(classes), dependencies])
     with tempfile.TemporaryDirectory(prefix='adnin-header-font-') as directory:
         work = Path(directory)
         sources = []

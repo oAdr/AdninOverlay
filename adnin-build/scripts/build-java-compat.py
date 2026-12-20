@@ -85,7 +85,7 @@ def compatibility_chat_source(path):
     public static int adninTryStopClientPump() {
         if (!AdninGameModules.isHotkeyUnloadRequested()) return 0;
         AdninCompatPump.stop();
-        return AdninPacketLog.isQuiescent() ? 1 : 0;
+        return AdninGameModules.isPacketObserverQuiescent() ? 1 : 0;
     }
     @Override public void run() {
         try {
@@ -115,6 +115,13 @@ def compatibility_source(path):
     elif path.stem == 'AdninSessionHudInstaller':
         if text.count('copyGuiIngameFields') != 1: raise ValueError('Unexpected HUD installer source')
         text = text.replace('copyGuiIngameFields', 'copyAvoFields')
+    elif path.stem == 'AdninIngameGui':
+        begin = text.index('    // BEGIN LUNAR HUD BRIDGE\n')
+        end = text.index('    // END LUNAR HUD BRIDGE\n', begin) + len('    // END LUNAR HUD BRIDGE\n')
+        text = text[:begin] + text[end:]
+        for name in ('java.lang.reflect.Method', 'net.minecraft.client.gui.ScaledResolution',
+                     'net.minecraft.client.settings.KeyBinding'):
+            text = text.replace('import ' + name + ';\n', '')
     return text
 
 def map_all(classes, mapping_data, classpath):

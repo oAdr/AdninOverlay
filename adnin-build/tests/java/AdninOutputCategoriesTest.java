@@ -23,7 +23,7 @@ public final class AdninOutputCategoriesTest {
     public static void main(String[] args) throws Exception {
         checkOffline();
         boolean[] original = switches();
-        boolean oldOverlay = AdninGui4.chatOverlay, oldBot = AdninGui4.botDenicker;
+        boolean oldOverlay = AdninGui4.chatOverlay;
         try {
             check(!AdninFeatures.anyOutputEnabled(), "Every new output category defaults disabled");
             settings();
@@ -34,14 +34,13 @@ public final class AdninOutputCategoriesTest {
             grayNativeOutput();
             queuePolicy();
             guiHitboxes();
-            replayBotGate();
             checkOffline();
             System.out.println("AdninOutputCategoriesTest: " + checks
                     + " checks passed; independent categories, owned queues/GUI/Replay fixtures, no network, settings or sends");
         } finally {
             configure(original[0], original[1], original[2], original[3]);
             AdninFeatures.setGameActive(false);
-            AdninGui4.chatOverlay = oldOverlay; AdninGui4.botDenicker = oldBot;
+            AdninGui4.chatOverlay = oldOverlay;
             AdninFeatures.clearPartyQueue(); AdninReplay.clear();
         }
     }
@@ -49,8 +48,6 @@ public final class AdninOutputCategoriesTest {
     @SuppressWarnings("unchecked")
     private static void pumpTransitions() throws Exception {
         Method prepare = method(AdninFeatures.class, "preparePartyQueue", boolean.class);
-        Set<String> announced = (Set<String>) feature("announced").get(null);
-        Map<String, Long> candidates = (Map<String, Long>) feature("candidateTimes").get(null);
         Field replay = field(AdninReplay.class, "replay");
         configure(false, false, false, false); replay.setBoolean(null, false);
         AdninFeatures.setGameActive(true); prepare.invoke(null, false);
@@ -64,23 +61,16 @@ public final class AdninOutputCategoriesTest {
         configure(true, false, false, false); prepare.invoke(null, false);
         eq(null, AdninFeatures.pollPartyCommand(NOW), "All-off still clears pending events before reenable");
         AdninFeatures.setGameActive(false);
-        announced.add("bot:unitnick:realplayer:verified");
-        candidates.put("unitnick", NOW);
         replay.setBoolean(null, true); prepare.invoke(null, true);
-        check(!announced.contains("bot:unitnick:realplayer:verified") && candidates.isEmpty(),
-                "Same-world Replay entry permits cached Bot success to present again");
-        announced.add("bot:unitnick:realplayer:verified");
         AdninFeatures.enqueueParty(0, "current replay", NOW);
         prepare.invoke(null, true);
-        check(announced.contains("bot:unitnick:realplayer:verified"),
-                "Repeated Replay ticks preserve per-Replay announcement dedup");
         eq("/pc current replay", AdninFeatures.pollPartyCommand(NOW), "Stable Replay does not discard queued output");
         AdninFeatures.enqueueParty(0, "previous replay", NOW);
         replay.setBoolean(null, false); prepare.invoke(null, false);
         replay.setBoolean(null, true); prepare.invoke(null, true);
         eq(null, AdninFeatures.pollPartyCommand(NOW), "Replay reentry cannot revive previous Replay output");
         replay.setBoolean(null, false); prepare.invoke(null, false);
-        announced.clear(); candidates.clear(); AdninFeatures.setGameActive(true);
+        AdninFeatures.setGameActive(true);
     }
 
     private static void settings() {
@@ -316,7 +306,13 @@ public final class AdninOutputCategoriesTest {
         int mainY = field(AdninGui4.class, "CHAT_MAIN_Y").getInt(null);
         eq(180, field(AdninGui4.class, "CHAT_MAIN_H").getInt(null), "Chat main card accommodates all four category rows and tag scope");
         eq(204, field(AdninGui4.class, "CHAT_THRESH_Y").getInt(null), "Thresholds begin below the enlarged output card");
-        eq(356, height.invoke(screen, 4), "Chat scroll height includes relocated thresholds");
+        // The active Pro layout uses separate output/filter/threshold cards.
+        // Retained legacy click helpers below remain independently covered.
+        AdninProLayout.Item lastThreshold=null;
+        for(AdninProLayout.Item item:screen.proPage(4).items)
+            if(item.key.equals("chatOverlayMinSwKdr"))lastThreshold=item;
+        check(lastThreshold!=null && (Integer)height.invoke(screen,4)>=lastThreshold.y+lastThreshold.h,
+            "Pro Chat scroll height includes its final threshold field");
         for (int category = 0; category < 4; category++) {
             configure(false, false, false); AdninGui4.chatOverlay = false;
             int y = base + mainY + new int[]{36,92,148,64}[category];
@@ -342,97 +338,6 @@ public final class AdninOutputCategoriesTest {
                 "Scrolled click still affects only AC output");
     }
 
-    @SuppressWarnings("unchecked")
-    private static void replayBotGate() throws Exception {
-        AdninReplayProfiles profiles = (AdninReplayProfiles) field(AdninReplay.class, "profiles").get(null);
-        Field started = field(AdninReplayProfiles.class, "started"), replay = field(AdninReplay.class, "replay");
-        Map<String, String> values = (Map<String, String>) field(AdninReplayProfiles.class, "values").get(profiles);
-        Map<String, Long> expires = (Map<String, Long>) field(AdninReplayProfiles.class, "expires").get(profiles);
-        Map<String, String> botProfiles = (Map<String, String>) feature("botProfiles").get(null);
-        Map<String, Object> botCache = (Map<String, Object>) feature("botCache").get(null);
-        Constructor<?> botEntry = Class.forName("AdninFeatures$BotCacheEntry")
-                .getDeclaredConstructor(String.class, String.class, String.class, long.class);
-        botEntry.setAccessible(true);
-        Map<String, Long> candidates = (Map<String, Long>) feature("candidateTimes").get(null);
-        Set<String> present = (Set<String>) feature("present").get(null);
-        BlockingQueue<String[]> hints = (BlockingQueue<String[]>) feature("nickHints").get(null);
-        BlockingQueue<String[]> requests = (BlockingQueue<String[]>) feature("requests").get(null);
-        Map<String, Long> requested = (Map<String, Long>) feature("requested").get(null);
-        Field url = feature("urlSnapshot");
-        boolean oldStarted = started.getBoolean(profiles), oldReplay = replay.getBoolean(null);
-        String oldUrl = (String) url.get(null);
-        check(!oldStarted && requests.isEmpty() && hints.isEmpty(), "Replay fixture begins without API workers or jobs");
-        String id = new UUID(0x4000L, 0x8000000000000001L).toString();
-        String resolved = "VerifiedName|" + id;
-        try {
-            // Suppress lazy daemon creation before any pending lookup. No resolveOne
-            // or Features worker runs; queued owned jobs are discarded in finally.
-            started.setBoolean(profiles, true); replay.setBoolean(null, true);
-            AdninGui4.botDenicker = true;
-            Map<String, String> roster = new LinkedHashMap<String, String>();
-            roster.put("NickAlias", "RecordedNick"); roster.put("FoundAlias", "FoundName");
-            roster.put("FailedAlias", "FailedName"); roster.put("PendingAlias", "PendingName");
-            profiles.publish(roster);
-            cache(values, expires, "RecordedNick", "NICK");
-            cache(values, expires, "FoundName", "foundname|" + id);
-            cache(values, expires, "FailedName", "");
-            String cacheProvider = (String) url.get(null);
-            long cacheExpiry = System.currentTimeMillis() + 600000L;
-            for (String name : new String[]{"recordednick", "foundname", "failedname", "pendingname", "departed"}) {
-                botProfiles.put(name, resolved);
-                botCache.put(name, botEntry.newInstance(resolved, cacheProvider, "verified", cacheExpiry));
-            }
-            eq(resolved, AdninFeatures.getBotProfile("NickAlias"), "Only confirmed Nick can expose its verified Bot identity");
-            eq("NICK", AdninReplay.profile("NickAlias"), "Bot resolution never replaces original Nick classification");
-            eq(1, hints.size(), "Verified cached Nick queues only a client-thread presentation hint");
-            eq("NickAlias", hints.peek()[1], "Cached presentation revalidates the current native alias");
-            check(requests.isEmpty(), "Cached identity display starts no HTTP work");
-            for (String rejected : new String[]{"FoundAlias", "FailedAlias", "PendingAlias", "Departed", "bad/name", null})
-                eq("", AdninFeatures.getBotProfile(rejected), "Cached Bot data cannot bypass current-Tab confirmed-Nick gate");
-            eq(1, hints.size(), "Non-Nick candidates never add Bot hints");
-            hints.clear(); candidates.clear();
-            botProfiles.remove("recordednick");
-            botCache.remove("recordednick");
-            eq("", AdninFeatures.getBotProfile("NickAlias"), "Unresolved confirmed Nick retains its placeholder");
-            eq(1, hints.size(), "Only confirmed Nick creates an asynchronous Bot candidate");
-            eq("NickAlias", hints.peek()[1], "Candidate retains the native alias for current-roster revalidation");
-            AdninFeatures.getBotProfile("NickAlias");
-            eq(1, hints.size(), "Rapid duplicate native callbacks do not duplicate a Bot candidate");
-            present.add("recordednick"); url.set(null, "https://fixture.invalid/?q=<>");
-            AdninFeatures.lookupNick("NickAlias", NOW);
-            eq(1, requests.size(), "Confirmed current Nick can queue one owned Bot request");
-            String[] job = requests.peek();
-            eq("RecordedNick", job[2], "Bot query uses the current recorded nickname, not a synthetic alias");
-            AdninFeatures.lookupNick("FoundAlias", NOW);
-            AdninFeatures.lookupNick("FailedAlias", NOW);
-            eq(1, requests.size(), "Found and failed identities cannot enter Bot scheduling");
-            botProfiles.put("recordednick", resolved);
-            botCache.put("recordednick", botEntry.newInstance(resolved, (String) url.get(null), "verified", cacheExpiry));
-            profiles.publish(Collections.singletonMap("NickAlias", "FoundName"));
-            eq("", AdninFeatures.getBotProfile("NickAlias"), "Alias reassignment cannot reuse a former Nick's resolved identity");
-            profiles.publish(Collections.<String, String>emptyMap());
-            eq("", AdninFeatures.getBotProfile("NickAlias"), "Departure suppresses both cached Nick and Bot identity");
-            check(!AdninFeatures.isRealTabProfile("UnitPlayer", new UUID(0x2000L, 1)),
-                    "Replay support does not broaden ordinary UUID-v2 eligibility");
-            check(AdninFeatures.isRealTabProfile("UnitPlayer", new UUID(0x1000L, 1))
-                    && AdninFeatures.isRealTabProfile("UnitPlayer", new UUID(0x4000L, 1)),
-                    "Ordinary v1/v4 policy remains unchanged");
-            eq(0L, profiles.completions(), "Owned Replay fixture never resolves a real API request");
-        } finally {
-            profiles.publish(Collections.<String, String>emptyMap());
-            ((Deque<String>) field(AdninReplayProfiles.class, "queue").get(profiles)).clear();
-            ((Set<String>) field(AdninReplayProfiles.class, "pending").get(profiles)).clear();
-            values.clear(); expires.clear();
-            started.setBoolean(profiles, oldStarted); replay.setBoolean(null, oldReplay);
-            botProfiles.clear(); botCache.clear(); candidates.clear(); hints.clear(); requests.clear(); present.clear(); requested.clear();
-            url.set(null, oldUrl);
-        }
-    }
-
-    private static void cache(Map<String, String> values, Map<String, Long> expires, String name, String value) {
-        String key = name.toLowerCase(java.util.Locale.ROOT);
-        values.put(key, value); expires.put(key, Long.MAX_VALUE);
-    }
     private static void checkOffline() throws Exception {
         check(!feature("initialized").getBoolean(null), "Fixture never initializes game integration");
         check(feature("settingsPath").get(null) == null && feature("world").get(null) == null,

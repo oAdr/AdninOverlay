@@ -17,6 +17,7 @@ import uuid
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('adnin_package', ROOT / 'scripts/package.py')
 package = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(package)
@@ -41,7 +42,7 @@ class PackagePrivacyTest(unittest.TestCase):
         for filename in package.ROOT_FILES:
             (self.root / filename).write_text('Reviewed fixture\n', encoding='utf8')
         (self.root / 'src/java').mkdir(parents=True)
-        fields = ('api_hypixel', 'api_seraph', 'api_aurora', 'api_urchin', 'botDenickerUrl')
+        fields = ('api_hypixel', 'api_seraph', 'api_aurora', 'api_urchin')
         source = '\n'.join('public static String ' + field + ' = "";' for field in fields)
         (self.root / 'src/java/AdninGui4.java').write_text(source, encoding='utf8')
         (self.root / 'resources').mkdir()
@@ -521,7 +522,8 @@ class PackagePrivacyTest(unittest.TestCase):
             package.scan_content(name, path.read_bytes())
 
     def test_guards_still_run_when_python_optimizations_are_enabled(self):
-        script = ('import importlib.util\n'
+        script = ('import importlib.util, sys\n'
+                  'sys.path.insert(0, ' + repr(str(ROOT / 'scripts')) + ')\n'
                   's=importlib.util.spec_from_file_location("pkg", ' + repr(str(ROOT / 'scripts/package.py')) + ')\n'
                   'm=importlib.util.module_from_spec(s);s.loader.exec_module(m)\n'
                   'try: m.archive_name("../escape")\n'

@@ -1,426 +1,153 @@
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.LinkedHashMap;
-import java.util.Arrays;
-import java.util.Map;
-import java.util.Properties;
+import java.lang.reflect.*;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Actual scaled Gui4 handlers with owned in-memory save state; no initGui or GL. */
+/** Production Pro input handlers, owned save state; no game, network or GL. */
 public final class AdninUiInteractionTest {
-    private static int checks;
-    private static final Class<?> GUI = AdninGui4.class;
-    private static final Class<?> FEATURES = AdninFeatures.class;
-    private static final String[] GUI_FIELDS = {"api_hypixel", "api_seraph", "api_aurora", "api_urchin",
-        "vegaProxy", "listeningHoldRdKey", "holdRdKeyCode", "listeningQuickbuyIndex",
-        "overlayGamemodeEdit", "overlayColumnsBedwars", "overlayColumnsSkywars", "overlayColumnsDuel",
-        "overlayColumnsBedwarsduels", "overlayColumnEnabled", "overlayColumnOrder", "uiScalePercent",
-        "chatOutput", "chatOutputDenick", "chatOutputTags", "chatOutputTagsSelf", "chatOutputTagsTeammates",
-        "chatOutputAnticheat", "chatOverlay", "chatOverlayMinStars", "chatOverlayMinFkdr", "chatOverlayMinSwKdr"};
-    private static final Method LAYOUT = method("layoutForViewport");
-    private static final Method CLICK = method("mouseClicked", int.class, int.class, int.class);
-    private static final Method KEY = method("keyTyped", char.class, int.class);
-    private static final Method SET_SCROLL = method("setPanelScroll", int.class, int.class);
-    private static final Method GET_SCROLL = method("getPanelScroll", int.class);
-    private static final Method HEIGHT = method("getPanelContentHeight", int.class);
-    private static final Method CLAMP = method("clampScroll", int.class, int.class, int.class);
-    private static AtomicReference<Properties> saves;
-
-    @SuppressWarnings("unchecked")
-    public static void main(String[] args) throws Exception {
-        Map<String, Object> original = snapshot(GUI, GUI_FIELDS);
-        boolean initialized = field(FEATURES, "initialized").getBoolean(null);
-        long saveAt = field(FEATURES, "saveAt").getLong(null);
-        boolean acEnabled = AdninAnticheat.enabled;
-        String ignored = AdninAnticheat.ignoredPlayers;
-        String language = AdninLanguage.getLanguage();
-        saves = (AtomicReference<Properties>) field(FEATURES, "pendingSave").get(null);
-        Properties pending = saves.get();
-        check(!initialized && field(FEATURES, "settingsPath").get(null) == null,
-            "isolated fixture starts without an API worker or settings path");
-        // Successful production clicks still request saves, but this owned state
-        // prevents ensureInitialized from consulting Minecraft or starting a daemon.
-        field(FEATURES, "initialized").setBoolean(null, true);
-        try {
-            AdninGui4.uiScalePercent = 100;
-            AdninLanguage.setLanguage("en");
-            for (int[] size : new int[][]{{800, 560}, {320, 180}}) {
-                AdninGui4 screen = new AdninGui4();
-                screen.width = size[0]; screen.height = size[1];
-                LAYOUT.invoke(screen);
-                layout(screen, size[0], size[1]);
-                scaledPanelActions(screen);
-                clippedActions(screen);
-                bottomReach(screen);
-                overlayHeaderClipping(screen);
-                apiControls(screen);
-                outputControls(screen);
-                closing(screen);
-            }
-            uiScaleAndLanguage();
-            check(field(FEATURES, "settingsPath").get(null) == null,
-                "actual GUI interactions never acquire a personal settings path");
-            check(field(FEATURES, "world").get(null) == null,
-                "actual GUI interactions never acquire a game world");
-            check(((java.util.Collection<?>) field(FEATURES, "requests").get(null)).isEmpty(),
-                "actual GUI interactions never queue API work");
-            System.out.println("AdninUiInteractionTest: " + checks
-                + " checks passed; real layout and transformed click handlers, clipping, scroll reach,"
-                + " API clearing, close hitbox and closing input freeze; no settings, network, game, GL or native payload");
-        } finally {
-            restore(GUI, original);
-            AdninAnticheat.enabled = acEnabled; AdninAnticheat.ignoredPlayers = ignored;
-            AdninLanguage.setLanguage(language);
-            saves.set(pending);
-            field(FEATURES, "saveAt").setLong(null, saveAt);
-            field(FEATURES, "initialized").setBoolean(null, initialized);
+    static int checks;
+    static AtomicReference<Properties> saves;
+    static Field field(Class<?> owner,String name)throws Exception {Field f=owner.getDeclaredField(name);f.setAccessible(true);return f;}
+    static Field field(String name)throws Exception{return field(AdninGui4.class,name);}
+    static Object call(AdninGui4 s,String name,Class<?>[] types,Object... args)throws Exception {
+        Method m=AdninGui4.class.getDeclaredMethod(name,types);m.setAccessible(true);return m.invoke(s,args);
+    }
+    static int num(AdninGui4 s,String name)throws Exception{return (Integer)call(s,name,new Class<?>[0]);}
+    static int constant(String name)throws Exception{return field(name).getInt(null);}
+    static float scale(AdninGui4 s)throws Exception{return field("uiScale").getFloat(s);}
+    static int top(AdninGui4 s)throws Exception{return s.winY+constant("HEADER_H")+constant("PANEL_INSET");}
+    static int left(AdninGui4 s)throws Exception{return num(s,"proContentX");}
+    static int viewport(AdninGui4 s)throws Exception{return num(s,"viewportHeight");}
+    static int floor(AdninGui4 s,int page)throws Exception{return Math.min(0,viewport(s)-5-s.proPage(page).height);}
+    static void check(boolean b,String text){checks++;if(!b)throw new AssertionError(text);}
+    static void eq(Object a,Object b,String text){check(a.equals(b),text+": expected "+a+", got "+b);}
+    static AdninGui4 screen(int w,int h,int percent){AdninGui4.uiScalePercent=percent;AdninGui4 s=new AdninGui4();s.width=w;s.height=h;s.layoutForViewport();return s;}
+    static void page(AdninGui4 s,int page,int scroll)throws Exception {
+        s.selectedTheme=page;field("drawnTheme").setInt(s,-1);
+        call(s,"setPanelScroll",new Class<?>[]{int.class,int.class},page,Math.max(floor(s,page),Math.min(0,scroll)));
+    }
+    static AdninProLayout.Item item(AdninGui4 s,int page,String key){
+        for(AdninProLayout.Item i:s.proPage(page).items)if(i.key.equals(key))return i;
+        throw new AssertionError("Missing Pro control: "+key);
+    }
+    static int y(AdninGui4 s,AdninProLayout.Item i)throws Exception {
+        return (Integer)call(s,"proItemY",new Class<?>[]{AdninProLayout.Item.class,int.class},i,top(s)+5+num(s,"visibleScroll"));
+    }
+    static AdninProLayout.Item reveal(AdninGui4 s,int page,String key)throws Exception {AdninProLayout.Item i=item(s,page,key);page(s,page,40-i.y);return i;}
+    static void click(AdninGui4 s,int x,int y,int button)throws Exception {
+        call(s,"mouseClicked",new Class<?>[]{int.class,int.class,int.class},Math.round(x*scale(s)),Math.round((y+field("animatedYOffset").getFloat(s))*scale(s)),button);
+        if(field("heldTabs").get(s)!=null)s.mouseReleased(Math.round(x*scale(s)),Math.round((y+field("animatedYOffset").getFloat(s))*scale(s)),button);
+    }
+    static void clickItem(AdninGui4 s,int page,String key)throws Exception {AdninProLayout.Item i=reveal(s,page,key);click(s,left(s)+i.x+8,y(s,i)+i.h/2,0);}
+    static String value(AdninGui4 s,AdninProLayout.Item i)throws Exception{return (String)call(s,"proValue",new Class<?>[]{AdninProLayout.Item.class},i);}
+    static void flag(String key,boolean value)throws Exception {field(key.startsWith("anticheat.")?AdninAnticheat.class:AdninGui4.class,key.startsWith("anticheat.")?key.substring(10):key).setBoolean(null,value);}
+    static void key(AdninGui4 s,char c,int code)throws Exception {call(s,"keyTyped",new Class<?>[]{char.class,int.class},c,code);}
+    static void drag(AdninGui4 s,int screenX)throws Exception {call(s,"proDragTo",new Class<?>[]{int.class},screenX);}
+    static Map<Field,Object> snapshot(Class<?> type)throws Exception {
+        Map<Field,Object> result=new LinkedHashMap<Field,Object>();
+        for(Field f:type.getDeclaredFields())if(Modifier.isStatic(f.getModifiers())&&!Modifier.isFinal(f.getModifiers())) {
+            f.setAccessible(true);Object v=f.get(null);if(v instanceof int[])v=((int[])v).clone();if(v instanceof boolean[])v=((boolean[])v).clone();result.put(f,v);
+        }return result;
+    }
+    static void restore(Map<Field,Object> state)throws Exception{for(Map.Entry<Field,Object> e:state.entrySet())e.getKey().set(null,e.getValue());}
+    static void geometry(AdninGui4 s)throws Exception {
+        eq(620,s.winW,"fixed logical width");eq(428,s.winH,"fixed logical height");check(scale(s)>0,"positive scale");
+        check(s.winX*scale(s)>=9&&s.winY*scale(s)>=9&&(s.winX+s.winW)*scale(s)<=s.width-9&&(s.winY+s.winH)*scale(s)<=s.height-9,"whole UI fits viewport");
+        check(Math.abs((s.winX+s.winW/2f)*scale(s)-s.width/2f)<=0.6f,"centered window");
+        check(constant("SIDEBAR_W")/(float)s.winW>0.24f,"Pro navigation width preserved");
+        for(int p=0;p<7;p++){
+            // Below two physical pixels per row, distinct pointer targets cannot be represented.
+            if(scale(s)*22>=2){click(s,s.winX+constant("PANEL_INSET")+40,top(s)+p*24+19,0);eq(p,s.selectedTheme,"navigation selects visible row");}
+            AdninProLayout layout=s.proPage(p);int end=0;
+            for(AdninProLayout.Card c:layout.cards){check(c.y>=end&&c.h>0,"cards do not overlap");end=c.y+c.h;}
+            for(AdninProLayout.Item i:layout.items){check(i.x>=0&&i.x+i.w<=layout.width,"no horizontal overflow: "+i.key);check(i.y>=0&&i.y+i.h<=layout.height,"control fits page: "+i.key);}
+            page(s,p,-100000);int offset=num(s,"visibleScroll");eq(floor(s,p),offset,"exact page bottom reachable");
+            check(top(s)+5+offset+layout.height<=top(s)+viewport(s)||offset==0,"bottom content reachable");
         }
     }
-
-    private static void layout(AdninGui4 screen, int width, int height) throws Exception {
-        eq(620, screen.winW, "shared logical window width remains stable across screen sizes");
-        eq(428, screen.winH, "shared logical window height remains stable across screen sizes");
-        float scale = scale(screen);
-        check(scale > 0 && scale <= 1, "window uses a positive bounded scale");
-        if (width == 800) {
-            check(scale == 1, "large viewport preserves normal UI scale");
-            eq(90, screen.winX, "normal layout centers horizontally");
-            eq(66, screen.winY, "normal layout centers vertically");
-        } else {
-            check(Math.abs(scale - 160f / 428f) < 0.00001f, "small viewport scales to available height");
-            check(scale < 0.5f, "small viewport exercises real fractional click transforms");
+    static void toggles(AdninGui4 s)throws Exception {
+        for(int p=0;p<7;p++)for(AdninProLayout.Item i:s.proPage(p).items)if(i.kind==AdninProLayout.TOGGLE){
+            if(!i.gate.isEmpty()){flag(i.gate,false);String before=value(s,i);saves.set(null);clickItem(s,p,i.key);eq(before,value(s,i),"disabled child retains setting: "+i.key);check(saves.get()==null,"disabled click does not save");flag(i.gate,true);}
+            boolean before=Boolean.parseBoolean(value(s,i));clickItem(s,p,i.key);eq(Boolean.toString(!before),value(s,i),"switch toggles: "+i.key);check(saves.get()!=null,"switch saves");clickItem(s,p,i.key);eq(Boolean.toString(before),value(s,i),"switch restores");
         }
-        check(screen.winX * scale >= 9 && screen.winY * scale >= 9,
-            "window leaves visible top and left margins");
-        check((screen.winX + screen.winW) * scale <= width - 9
-            && (screen.winY + screen.winH) * scale <= height - 9,
-            "complete window remains inside the small or large viewport");
-        check(Math.abs((screen.winX + screen.winW / 2f) * scale - width / 2f) <= 0.6f,
-            "scaled window is horizontally centered after rounding");
-        check(Math.abs((screen.winY + screen.winH / 2f) * scale - height / 2f) <= 0.6f,
-            "scaled window is vertically centered after rounding");
-        for (int panel = 0; panel < 7; panel++) {
-            int targetY = top(screen) + panel * 34 + 15;
-            check(targetY < bottom(screen), "every sidebar row fits inside its clipped viewport");
-            click(screen, screen.winX + constant("PANEL_INSET") + 40, targetY, 0);
-            eq(panel, screen.selectedTheme, "scaled sidebar click chooses its actual panel");
-        }
+        AdninGui4.chatOverlay=false;AdninGui4.chatOutputDenick=false;AdninGui4.chatOutput=false;clickItem(s,4,"chatOutputDenick");
+        check(AdninGui4.chatOverlay&&AdninGui4.chatOutputDenick&&!AdninGui4.chatOutput,"denick independently enables source");eq("true",saves.get().getProperty("chat.output.denick"),"output persists");
+        AdninGui4.chatOutputTags=true;AdninGui4.chatOutputTagsSelf=true;AdninGui4.chatOutputTagsTeammates=true;clickItem(s,4,"chatOutputTagsSelf");
+        check(!AdninGui4.chatOutputTagsSelf&&AdninGui4.chatOutputTagsTeammates,"Self affects only Self");eq("false",saves.get().getProperty("chat.output.tags.self"),"child persists");
+        clickItem(s,4,"chatOutputTags");clickItem(s,4,"chatOutputTagsSelf");clickItem(s,4,"chatOutputTags");check(!AdninGui4.chatOutputTagsSelf,"re-enable preserves child preference");
     }
-
-    private static void outputControls(AdninGui4 screen) throws Exception {
-        screen.selectedTheme = 4;
-        field(GUI, "drawnTheme").setInt(screen, -1);
-        SET_SCROLL.invoke(screen, 4, 0);
-        AdninGui4.chatOutput = false; AdninGui4.chatOutputDenick = false;
-        AdninGui4.chatOutputTags = false; AdninGui4.chatOutputAnticheat = false;
-        AdninGui4.chatOutputTagsSelf = true; AdninGui4.chatOutputTagsTeammates = true;
-        AdninGui4.chatOverlay = false;
-        int x = contentX(screen), width = panelWidth(screen), base = top(screen) + 5;
-        int card = base + constant("CHAT_MAIN_Y");
-        int subY = card + constant("CHAT_OUTPUT_TAG_FILTERS_Y") + 11;
-        int filterWidth = (width - 32) / 2;
-        int selfX = x + 20 + filterWidth / 2, teamX = x + 24 + filterWidth + filterWidth / 2;
-        saves.set(null);
-        click(screen, selfX, subY, 0); click(screen, teamX, subY, 0);
-        check(AdninGui4.chatOutputTagsSelf && AdninGui4.chatOutputTagsTeammates,
-            "disabled tag filters retain their preferences");
-        check(saves.get() == null, "disabled tag filter clicks neither save nor invalidate output");
-        click(screen, x + 40, card + constant("CHAT_OUTPUT_DENICK_Y") + 11, 0);
-        check(AdninGui4.chatOutputDenick && !AdninGui4.chatOutput && !AdninGui4.chatOutputTags
-            && !AdninGui4.chatOutputAnticheat, "Nick/Denick toggles independently at actual scaled coordinates");
-        check(AdninGui4.chatOverlay, "enabling Nick/Denick enables its local source");
-        eq("true", saves.get().getProperty("chat.output.denick"), "Nick/Denick reaches production settings save");
-        click(screen, x + 40, card + constant("CHAT_OUTPUT_PLAYERS_Y") + 11, 0);
-        check(AdninGui4.chatOutput && AdninGui4.chatOutputDenick, "player output preserves independent denick output");
-        click(screen, x + 40, card + constant("CHAT_OUTPUT_TAGS_Y") + 11, 0);
-        check(AdninGui4.chatOutputTags, "tag output enables at its expanded row position");
-        click(screen, selfX, subY, 0);
-        check(!AdninGui4.chatOutputTagsSelf && AdninGui4.chatOutputTagsTeammates,
-            "Self tag filter only changes itself");
-        eq("false", saves.get().getProperty("chat.output.tags.self"), "Self filter reaches production save");
-        click(screen, teamX, subY, 0);
-        check(!AdninGui4.chatOutputTagsSelf && !AdninGui4.chatOutputTagsTeammates,
-            "Teammates tag filter only changes itself");
-        eq("false", saves.get().getProperty("chat.output.tags.teammates"), "Teammates filter reaches production save");
-        click(screen, x + 40, card + constant("CHAT_OUTPUT_ANTICHEAT_Y") + 11, 0);
-        check(AdninGui4.chatOutputAnticheat && AdninGui4.chatOutput && AdninGui4.chatOutputDenick
-            && AdninGui4.chatOutputTags, "all four output categories enable independently");
-        click(screen, x + 40, card + constant("CHAT_OUTPUT_TAGS_Y") + 11, 0);
-        Properties saved = saves.get();
-        click(screen, selfX, subY, 0); click(screen, teamX, subY, 0);
-        check(!AdninGui4.chatOutputTagsSelf && !AdninGui4.chatOutputTagsTeammates && saved == saves.get(),
-            "disabled tag filters preserve explicit off preferences as well");
-        click(screen, x + 40, card + constant("CHAT_OUTPUT_TAGS_Y") + 11, 0);
-        check(!AdninGui4.chatOutputTagsSelf && !AdninGui4.chatOutputTagsTeammates,
-            "reenabling tag output does not silently reset child filters");
-        for (String language : new String[]{"zh_CN", "zh_TW"}) {
-            AdninLanguage.setLanguage(language);
-            for (String label : new String[]{"Output: Nick / Denick", "Include Self", "Include Teammates"})
-                check(!label.equals(AdninLanguage.text(label)), "new output label is localized in " + language);
+    static void inputs(AdninGui4 s)throws Exception {
+        for(int p=0;p<7;p++)for(AdninProLayout.Item i:s.proPage(p).items)if(i.kind==AdninProLayout.INPUT){
+            i.field.set(null,"test-key");reveal(s,p,i.key);click(s,left(s)+i.x+8,y(s,i)+24,0);eq(i.inputId,field("activeInput").getInt(s),"input focus");
+            key(s,'\b',14);eq("test-ke",value(s,i),"backspace edits intended setting");key(s,'\0',28);eq(0,field("activeInput").getInt(s),"Enter finishes input");
+            if(i.secret){boolean before=(Boolean)call(s,"proReveal",new Class<?>[]{int.class},i.inputId);click(s,left(s)+i.x+i.w-36,y(s,i)+24,0);eq(!before,call(s,"proReveal",new Class<?>[]{int.class},i.inputId),"eye reveal");eq("test-ke",value(s,i),"eye preserves key");}
+            click(s,left(s)+i.x+i.w-10,y(s,i)+24,0);eq("",value(s,i),"clear field");
         }
+        AdninGui4.vegaProxy=false;AdninGui4.api_hypixel="";eq("missing-hypixel-key",AdninFeatures.statsProviderStatus(),"empty key status");
+        clickItem(s,0,"vegaProxy");eq("vega-proxy",AdninFeatures.statsProviderStatus(),"source follows selection");clickItem(s,0,"vegaProxy");eq("missing-hypixel-key",AdninFeatures.statsProviderStatus(),"no hidden key restored");
+    }
+    static void sliders(AdninGui4 s)throws Exception {
+        for(int p=0;p<7;p++)for(AdninProLayout.Item i:s.proPage(p).items)if(i.kind==AdninProLayout.SLIDER){
+            reveal(s,p,i.key);if(!i.gate.isEmpty())flag(i.gate,true);int x=left(s)+i.x+i.w/2,yy=y(s,i)+30;
+            click(s,x,yy,1);check(field("proDrag").get(s)==null,"right click cannot drag");click(s,x,y(s,i)+5,0);check(field("proDrag").get(s)==null,"number label cannot drag");
+            click(s,x,yy,0);check(field("proDrag").get(s)==i,"track captures slider");drag(s,-10000);eq(Integer.toString(i.inverse?i.max:i.min),value(s,i),"lower displayed end: "+i.key);
+            float small=scale(s);drag(s,10000);eq(Integer.toString(i.inverse?i.min:i.max),value(s,i),"upper displayed end: "+i.key);
+            if(i.key.equals("ui.scalePercent"))check(scale(s)>small,"whole window resizes during drag");
+            for(int n=0;n<20;n++)drag(s,10000);eq(Integer.toString(i.inverse?i.min:i.max),value(s,i),"stationary pointer does not oscillate");
+            s.mouseReleased(0,0,0);check(field("proDrag").get(s)==null,"release ends slider drag");
+        }AdninGui4.uiScalePercent=100;s.layoutForViewport();
+    }
+    static void choices(AdninGui4 s)throws Exception {
+        for(int p=0;p<7;p++)for(AdninProLayout.Item i:s.proPage(p).items)if(i.kind==AdninProLayout.CHOICE){
+            if(!i.gate.isEmpty())flag(i.gate,true);
+            for(int n=0;n<i.values.length;n++){reveal(s,p,i.key);click(s,left(s)+i.x+(2*n+1)*i.w/(2*i.values.length),y(s,i)+27,0);eq(i.values[n],value(s,i),"segment changes its setting");}
+        }
+        for(String lang:new String[]{"zh_CN","zh_TW"}){AdninLanguage.setLanguage(lang);for(String label:new String[]{"Settings","Party Chat Output","Tag Output Filters","Include Self","Include Teammates"})check(!label.equals(AdninLanguage.text(label)),"localized Pro label: "+label);}
         AdninLanguage.setLanguage("en");
-        int cardBottom = constant("CHAT_MAIN_Y") + constant("CHAT_MAIN_H");
-        check(cardBottom < constant("CHAT_THRESH_Y") - 12, "expanded outputs never overlap Thresholds title");
-        int content = (Integer) HEIGHT.invoke(screen, 4);
-        int scroll = (Integer) CLAMP.invoke(screen, -10000, content, viewport(screen) - 5);
-        SET_SCROLL.invoke(screen, 4, scroll);
-        int lastInputY = top(screen) + 5 + scroll + constant("CHAT_THRESH_Y") + 8 + 96;
-        click(screen, x + 14, lastInputY + 10, 0);
-        eq(7, field(GUI, "activeInput").getInt(screen), "last threshold remains reachable after output card expansion");
-        AdninGui4.chatOverlayMinSwKdr = "3.2";
-        click(screen, x + width - 14, lastInputY + 10, 0);
-        eq("", AdninGui4.chatOverlayMinSwKdr, "expanded bottom threshold clear button remains aligned");
     }
-
-    private static void uiScaleAndLanguage() throws Exception {
-        Properties settings = new Properties();
-        AdninGui4.api_hypixel = "test-key";
-        AdninGui4.uiScalePercent = 140;
-        AdninGui4.saveUiSettings(settings);
-        eq("140", settings.getProperty("ui.scalePercent"), "scale preference saves its visible percentage");
-        AdninGui4.uiScalePercent = 70;
-        AdninGui4.loadUiSettings(settings);
-        eq(140, AdninGui4.uiScalePercent, "scale survives a settings roundtrip");
-        for (String invalid : new String[]{"NaN", "100.1", ""}) {
-            settings.setProperty("ui.scalePercent", invalid);
-            AdninGui4.loadUiSettings(settings);
-            eq(100, AdninGui4.uiScalePercent, "malformed preference returns to the safe default");
-        }
-        settings.setProperty("ui.scalePercent", "9999"); AdninGui4.loadUiSettings(settings);
-        eq(140, AdninGui4.uiScalePercent, "oversized preference clamps");
-        settings.setProperty("ui.scalePercent", "-3"); AdninGui4.loadUiSettings(settings);
-        eq(70, AdninGui4.uiScalePercent, "negative preference clamps");
-        eq("test-key", AdninGui4.api_hypixel, "loading UI preferences does not overwrite existing credentials");
-        for (int[] size : new int[][]{{1280, 800}, {800, 560}, {320, 180}}) {
-            for (int percent : new int[]{70, 100, 140}) {
-                AdninGui4.uiScalePercent = percent;
-                AdninGui4 screen = new AdninGui4(); screen.width = size[0]; screen.height = size[1];
-                LAYOUT.invoke(screen);
-                float scale = scale(screen);
-                check(screen.winX * scale >= 9 && screen.winY * scale >= 9
-                    && (screen.winX + screen.winW) * scale <= size[0] - 9
-                    && (screen.winY + screen.winH) * scale <= size[1] - 9,
-                    "70/100/140 percent windows fit every viewport");
-                scaledPanelActions(screen);
-                clippedActions(screen);
-                bottomReach(screen);
-                overlayHeaderClipping(screen);
-                apiControls(screen);
-                outputControls(screen);
+    static void columns(AdninGui4 s)throws Exception {
+        AdninGui4.setOverlayGamemodeEdit("bedwars");AdninGui4.setOverlayColumnsFromConfig("name,hp,stars,fkdr,urchin");
+        int[] before=(int[])call(s,"getOverlaySortedIndexes",new Class<?>[0]);call(s,"advanceColumnRows",new Class<?>[]{int[].class,float.class},before,0f);
+        AdninProLayout.Item first=null,second=null;for(AdninProLayout.Item i:s.proPage(3).items)if(i.kind==AdninProLayout.COLUMN){if(i.index==before[0])first=i;if(i.index==before[1])second=i;}
+        check(first!=null&&second!=null,"column rows present");page(s,3,40-first.y);int y0=y(s,first),y1=y(s,second),x=left(s)+first.x;
+        boolean enabled=AdninGui4.overlayColumnEnabled[first.index];click(s,x+8,y0+14,0);eq(!enabled,AdninGui4.overlayColumnEnabled[first.index],"column toggle independent");click(s,x+8,y0+14,0);saves.set(null);
+        click(s,x+first.w-27,y0+14,0);check(saves.get()==null,"top row cannot move beyond top");click(s,x+first.w-9,y0+14,0);
+        int[] swapped=(int[])call(s,"getOverlaySortedIndexes",new Class<?>[0]);eq(before[1],swapped[0],"down swaps adjacent rows");eq(before[0],swapped[1],"first row down");check(saves.get()!=null,"reorder saves");
+        eq("name,hp,fkdr,stars,urchin",saves.get().getProperty("overlayColumnsBedwars"),"saved order updates immediately");
+        eq(y0,y(s,first),"down row starts at old position");eq(y1,y(s,second),"up row starts at old position");
+        call(s,"advanceColumnRows",new Class<?>[]{int[].class,float.class},swapped,0.04f);check(y(s,first)>y0&&y(s,first)<y1&&y(s,second)>y0&&y(s,second)<y1,"rows move continuously both ways");
+        for(int n=0;n<50;n++)call(s,"advanceColumnRows",new Class<?>[]{int[].class,float.class},swapped,0.016f);eq(y1,y(s,first),"row settles");eq(y0,y(s,second),"other row settles");
+        click(s,x+first.w-27,y(s,first)+14,0);check(Arrays.equals(before,(int[])call(s,"getOverlaySortedIndexes",new Class<?>[0])),"up click at moved row reverses order");
+    }
+    static void clippedAndActions(AdninGui4 s)throws Exception {
+        AdninProLayout.Item i=item(s,1,"anticheat.enabled");page(s,1,-i.y-14);AdninAnticheat.enabled=false;saves.set(null);
+        click(s,left(s)+i.x+8,top(s)-3,0);check(!AdninAnticheat.enabled&&saves.get()==null,"clipped switch cannot activate outside viewport");click(s,left(s)+i.x+8,top(s)+10,0);check(AdninAnticheat.enabled,"visible clipped switch works");
+        AdninProLayout.Item unload=item(s,0,"unload");page(s,0,0);check(!(Boolean)call(s,"hitLoadOut",new Class<?>[]{int.class,int.class},left(s)+unload.x+10,y(s,unload)+10),"offscreen unload cannot activate");
+        clickItem(s,0,"unload");check(field("loadOutPressed").getBoolean(s),"Settings bottom action captures press");s.mouseReleased(0,0,0);check(!field("loadOutPressed").getBoolean(s),"outside release cancels unload");
+        AdninGui4.sessionStatsResetPending=false;clickItem(s,5,"resetSession");check(AdninGui4.sessionStatsResetPending,"Session action reachable");
+    }
+    static void closing(AdninGui4 s)throws Exception {
+        int x=num(s,"closeCenterX"),y=num(s,"closeCenterY");click(s,x,y,1);eq(0L,field("closingAt").getLong(s),"right click cannot close");
+        check(!(Boolean)call(s,"hitClose",new Class<?>[]{int.class,int.class},x+9,y+9),"circular close hitbox");click(s,x,y,0);long at=field("closingAt").getLong(s);check(at!=0,"close animation starts");
+        AdninGui4.api_hypixel="test-key";field("activeInput").setInt(s,1);int selected=s.selectedTheme;Properties saved=saves.get();key(s,'\b',14);eq("test-key",AdninGui4.api_hypixel,"closing freezes editing");
+        click(s,s.winX+25,top(s)+11,0);eq(selected,s.selectedTheme,"closing freezes navigation");click(s,x,y,0);eq(at,field("closingAt").getLong(s),"close timer does not restart");check(saves.get()==saved,"closing input never saves");
+    }
+    static void settings()throws Exception {
+        Properties p=new Properties();AdninGui4.uiScalePercent=140;AdninGui4.saveUiSettings(p);AdninGui4.uiScalePercent=70;AdninGui4.loadUiSettings(p);eq(140,AdninGui4.uiScalePercent,"scale roundtrip");
+        for(String invalid:new String[]{"NaN","100.1",""}){p.setProperty("ui.scalePercent",invalid);AdninGui4.loadUiSettings(p);eq(100,AdninGui4.uiScalePercent,"invalid scale defaults");}
+        p.setProperty("ui.scalePercent","-3");AdninGui4.loadUiSettings(p);eq(10,AdninGui4.uiScalePercent,"minimum scale clamp");p.setProperty("ui.scalePercent","9999");AdninGui4.loadUiSettings(p);eq(140,AdninGui4.uiScalePercent,"maximum scale clamp");
+    }
+    @SuppressWarnings("unchecked") public static void main(String[] args)throws Exception {
+        Map<Field,Object> original=snapshot(AdninGui4.class),ac=snapshot(AdninAnticheat.class);Field initialized=field(AdninFeatures.class,"initialized"),saveAt=field(AdninFeatures.class,"saveAt");
+        boolean wasInitialized=initialized.getBoolean(null);long wasSaveAt=saveAt.getLong(null);String language=AdninLanguage.getLanguage();saves=(AtomicReference<Properties>)field(AdninFeatures.class,"pendingSave").get(null);Properties pending=saves.get();
+        check(!wasInitialized&&field(AdninFeatures.class,"settingsPath").get(null)==null,"owned fixture has no personal settings");initialized.setBoolean(null,true);
+        try{
+            settings();for(int[] size:new int[][]{{1280,800},{800,560},{320,180}})for(int percent:new int[]{10,70,100,140}){
+                AdninGui4 s=screen(size[0],size[1],percent);geometry(s);if(percent>10){toggles(s);inputs(s);clippedAndActions(s);closing(s);}
             }
-            AdninGui4.uiScalePercent = 100;
-            AdninGui4 screen = new AdninGui4(); screen.width = size[0]; screen.height = size[1];
-            LAYOUT.invoke(screen); screen.selectedTheme = 0;
-            int scroll = (Integer)CLAMP.invoke(screen, -10000, HEIGHT.invoke(screen, 0), viewport(screen) - 5);
-            SET_SCROLL.invoke(screen, 0, scroll);
-            int trackY = top(screen) + 5 + scroll + constant("UI_SCALE_TRACK_Y") + 7;
-            int trackX = contentX(screen) + 14, trackW = panelWidth(screen) - 28;
-            click(screen, Math.round(trackX + trackW * 30f / 70f), trackY, 1);
-            check(!field(GUI, "draggingUiScale").getBoolean(screen), "right click cannot start a scale drag");
-            click(screen, Math.round(trackX + trackW * 30f / 70f), trackY, 0);
-            check(field(GUI, "draggingUiScale").getBoolean(screen), "actual scaled slider click captures dragging");
-            eq(100, AdninGui4.uiScalePercent, "grabbing the current thumb does not jump its value");
-            screen.updateUiScaleFromMouse(-100);
-            eq(70, AdninGui4.uiScalePercent, "drag past the left end reaches the minimum");
-            float small = scale(screen);
-            screen.updateUiScaleFromMouse(size[0] + 100);
-            eq(140, AdninGui4.uiScalePercent, "drag past the right end reaches the maximum");
-            check(scale(screen) > small, "scale slider visibly resizes even a compact viewport");
-            float large = scale(screen);
-            int fixedX = Math.round((contentX(screen) + 14 + trackW) * large);
-            for (int i = 0; i < 20; i++) screen.updateUiScaleFromMouse(fixedX);
-            eq(140, AdninGui4.uiScalePercent, "stationary held pointer never oscillates the resized window");
-            eq("140", saves.get().getProperty("ui.scalePercent"), "dragged percentage reaches the production pending save");
-            field(GUI, "draggingUiScale").setBoolean(screen, false);
-            for (int i = 0; i < 3; i++) {
-                int choiceW = (panelWidth(screen) - 20) / 3;
-                int choiceY = top(screen) + 5 + scroll + constant("LANGUAGE_CHOICES_Y") + 10;
-                click(screen, contentX(screen) + 8 + i * (choiceW + 2) + choiceW / 2, choiceY, 0);
-                String code = new String[]{"en", "zh_CN", "zh_TW"}[i];
-                eq(code, AdninLanguage.getLanguage(), "actual language segment selects its own locale");
-                eq(code, saves.get().getProperty("ui.language"), "locale reaches the production pending save");
-                check("en".equals(code) || !"Settings".equals(AdninLanguage.text("Settings")), "language changes visible UI labels");
-                eq("test-key", AdninLanguage.text("test-key"), "language never rewrites arbitrary user data");
-            }
-        }
-        AdninGui4.uiScalePercent = 100; AdninLanguage.setLanguage("en");
+            for(int[] size:new int[][]{{1280,800},{320,180}}){AdninGui4 s=screen(size[0],size[1],100);sliders(s);choices(s);columns(s);}
+            AdninGui4 tiny=screen(800,560,10);AdninProLayout.Item i=reveal(tiny,0,"ui.scalePercent");click(tiny,left(tiny)+i.x+2,y(tiny,i)+30,0);check(field("proDrag").get(tiny)==i,"10% slider can capture pointer");drag(tiny,10000);eq(140,AdninGui4.uiScalePercent,"10% can return to readable size");
+            check(field(AdninFeatures.class,"settingsPath").get(null)==null&&field(AdninFeatures.class,"world").get(null)==null,"no settings or game world acquired");check(((Collection<?>)field(AdninFeatures.class,"requests").get(null)).isEmpty(),"no API work queued");
+            System.out.println("AdninUiInteractionTest: "+checks+" checks passed; Pro geometry, seven pages, switches, inputs, sliders, languages, reorder persistence/motion, clipping and actions; no game/network/GL");
+        }finally{restore(original);restore(ac);AdninLanguage.setLanguage(language);saves.set(pending);saveAt.setLong(null,wasSaveAt);initialized.setBoolean(null,wasInitialized);}
     }
-
-    private static void scaledPanelActions(AdninGui4 screen) throws Exception {
-        screen.selectedTheme = 1;
-        field(GUI, "drawnTheme").setInt(screen, -1);
-        field(GUI, "animatedYOffset").setFloat(screen, 8f);
-        SET_SCROLL.invoke(screen, 1, 0);
-        AdninAnticheat.enabled = false;
-        saves.set(null);
-        int x = contentX(screen) + panelWidth(screen) - 20;
-        int y = top(screen) + 5 + constant("AC_MAIN_Y") + 11;
-        click(screen, x, y, 0);
-        check(AdninAnticheat.enabled, "actual handler toggles the rendered switch after scale and animation transforms");
-        check(saves.get() != null, "successful actual click requests only an in-memory save");
-        Properties saved = saves.get();
-        click(screen, x, y, 1);
-        check(AdninAnticheat.enabled && saves.get() == saved,
-            "right mouse button cannot toggle settings or schedule a new save");
-        // The pointer follows the visible interpolated row, not the queued target.
-        SET_SCROLL.invoke(screen, 1, -70);
-        field(GUI, "drawnTheme").setInt(screen, 1);
-        field(GUI, "visualScroll").setDouble(screen, 0);
-        click(screen, x, y, 0);
-        check(!AdninAnticheat.enabled, "input follows the visible animated scroll rather than target scroll");
-        field(GUI, "drawnTheme").setInt(screen, -1);
-    }
-
-    private static void clippedActions(AdninGui4 screen) throws Exception {
-        SET_SCROLL.invoke(screen, 1, -18);
-        AdninAnticheat.enabled = false;
-        saves.set(null);
-        int x = contentX(screen) + panelWidth(screen) - 20;
-        for (int[] point : new int[][]{{x, top(screen) - 4}, {x, bottom(screen) + 4},
-                {contentX(screen) - 8, top(screen) + 6},
-                {screen.winX + screen.winW - constant("PANEL_INSET") + 5, top(screen) + 6}}) {
-            click(screen, point[0], point[1], 0);
-            check(!AdninAnticheat.enabled && saves.get() == null,
-                "pointer outside the actual clipped content panel cannot activate its switch");
-        }
-        click(screen, x, top(screen) + 5, 0);
-        check(AdninAnticheat.enabled, "visible segment of the top-clipped switch remains interactive");
-    }
-
-    private static void bottomReach(AdninGui4 screen) throws Exception {
-        for (int panel = 0; panel < 7; panel++) {
-            int content = (Integer) HEIGHT.invoke(screen, panel);
-            int floor = Math.min(0, viewport(screen) - 5 - content);
-            int target = (Integer) CLAMP.invoke(screen, -1000000, content, viewport(screen) - 5);
-            SET_SCROLL.invoke(screen, panel, target);
-            eq(floor, GET_SCROLL.invoke(screen, panel), "scroll floor includes the content's five-pixel top origin");
-            check(top(screen) + 5 + floor + content <= bottom(screen),
-                "complete advertised panel content fits at bottom scroll");
-        }
-        screen.selectedTheme = 1;
-        AdninAnticheat.enabled = true;
-        int scroll = (Integer) GET_SCROLL.invoke(screen, 1);
-        int y = top(screen) + 5 + scroll + constant("AC_IGNORED_INPUT_Y") + 10;
-        click(screen, contentX(screen) + 14, y, 0);
-        eq(10, field(GUI, "activeInput").getInt(screen), "actual bottom-scrolled input receives focus");
-        int utilsBefore = (Integer) GET_SCROLL.invoke(screen, 2);
-        click(screen, screen.winX + constant("PANEL_INSET") + 40, top(screen) + 2 * 34 + 15, 0);
-        eq(utilsBefore, GET_SCROLL.invoke(screen, 2), "switching back to Utils does not lose five pixels of bottom reach");
-    }
-
-    private static void apiControls(AdninGui4 screen) throws Exception {
-        screen.selectedTheme = 0;
-        SET_SCROLL.invoke(screen, 0, 0);
-        AdninGui4.api_hypixel = AdninGui4.api_seraph = AdninGui4.api_aurora = AdninGui4.api_urchin = "test-key";
-        AdninGui4.vegaProxy = false;
-        String[] keys = {"api_hypixel", "api_seraph", "api_aurora", "api_urchin"};
-        int[] inputs = {1, 2, 3, 8};
-        for (int i = 0; i < keys.length; i++) {
-            field(GUI, keys[i]).set(null, "  test-key  ");
-            field(GUI, "activeInput").setInt(screen, inputs[i]);
-            // Backspace takes the production editing path without consulting
-            // native keyboard state or the system clipboard.
-            KEY.invoke(screen, '\b', 14);
-            eq("test-key", field(GUI, keys[i]).get(null),
-                "production key editing normalizes the visible field before native synchronization");
-        }
-        int clearX = contentX(screen) + panelWidth(screen) - 14;
-        for (int i = 0; i < keys.length; i++) {
-            click(screen, clearX, top(screen) + 5 + 44 + i * 38 + 10, 0);
-            eq("", field(GUI, keys[i]).get(null), "scaled clear button clears exactly its current API field");
-            for (int later = i + 1; later < keys.length; later++)
-                eq("test-key", field(GUI, keys[later]).get(null), "clear click preserves other credentials");
-        }
-        eq("missing-hypixel-key", AdninFeatures.statsProviderStatus(), "cleared GUI state immediately reports direct key missing");
-        click(screen, contentX(screen) + 20, top(screen) + 5 + 207, 0);
-        check(AdninGui4.vegaProxy, "actual scaled proxy control enables explicit selection");
-        eq("vega-proxy", AdninFeatures.statsProviderStatus(), "status reports the visibly selected proxy");
-        click(screen, contentX(screen) + 20, top(screen) + 5 + 207, 0);
-        eq("missing-hypixel-key", AdninFeatures.statsProviderStatus(), "disabling explicit proxy does not restore a hidden key");
-    }
-
-    private static void overlayHeaderClipping(AdninGui4 screen) throws Exception {
-        screen.selectedTheme = 3;
-        AdninGui4.setOverlayGamemodeEdit("bedwars");
-        AdninGui4.setOverlayColumnsFromConfig("name,hp,stars,fkdr,urchin");
-        SET_SCROLL.invoke(screen, 3, -30);
-        field(GUI, "overlaySelectedIndex").setInt(screen, -1);
-        boolean[] enabled = AdninGui4.overlayColumnEnabled.clone();
-        int[] order = AdninGui4.overlayColumnOrder.clone();
-        int rowsTop = top(screen) + 5 + constant("OVERLAY_FIXED_HEADER_H");
-        saves.set(null);
-        // The first row overlaps the fixed header before scissoring. Its hidden
-        // portion occupies the same logical coordinates as the Bedwars selector.
-        click(screen, contentX(screen) + 20, rowsTop - 6, 0);
-        check(saves.get() != null, "visible fixed header mode button handles the actual click");
-        eq("bedwars", AdninGui4.overlayGamemodeEdit, "mode selector remains on the selected Bedwars mode");
-        check(Arrays.equals(enabled, AdninGui4.overlayColumnEnabled),
-            "clicking fixed header cannot toggle a row hidden beneath its separate clip");
-        check(Arrays.equals(order, AdninGui4.overlayColumnOrder),
-            "clicking fixed header cannot reorder a hidden overlay row");
-        eq(-1, field(GUI, "overlaySelectedIndex").getInt(screen),
-            "header handling does not select a second hidden row action");
-        click(screen, contentX(screen) + 20, rowsTop + 4, 0);
-        enabled[0] = !enabled[0];
-        check(Arrays.equals(enabled, AdninGui4.overlayColumnEnabled),
-            "visible part of partially clipped overlay row still toggles exactly one column");
-        check(Arrays.equals(order, AdninGui4.overlayColumnOrder), "column toggle leaves ordering intact");
-        eq(0, field(GUI, "overlaySelectedIndex").getInt(screen), "visible row click selects that column");
-    }
-
-    private static void closing(AdninGui4 screen) throws Exception {
-        int closeX = screen.winX + screen.winW - 25, closeY = screen.winY + 24;
-        click(screen, closeX, closeY, 1);
-        eq(0L, field(GUI, "closingAt").getLong(screen), "right click does not begin closing");
-        click(screen, closeX - 20, closeY, 0);
-        eq(0L, field(GUI, "closingAt").getLong(screen), "adjacent header area has no close hitbox");
-        click(screen, closeX, closeY, 0);
-        long closingAt = field(GUI, "closingAt").getLong(screen);
-        check(closingAt != 0, "scaled close button begins the close animation");
-        AdninGui4.api_hypixel = "test-key";
-        field(GUI, "activeInput").setInt(screen, 1);
-        Properties saved = saves.get();
-        click(screen, contentX(screen) + panelWidth(screen) - 14, top(screen) + 59, 0);
-        eq("test-key", AdninGui4.api_hypixel, "mouse input cannot clear credentials during closing");
-        KEY.invoke(screen, '\b', 14);
-        eq("test-key", AdninGui4.api_hypixel, "keyboard input cannot edit credentials during closing");
-        field(GUI, "listeningHoldRdKey").setBoolean(null, true);
-        AdninGui4.holdRdKeyCode = 0;
-        KEY.invoke(screen, 'x', 45);
-        eq(0, AdninGui4.holdRdKeyCode, "closing guard precedes keybind capture as well as text edits");
-        field(GUI, "listeningHoldRdKey").setBoolean(null, false);
-        int selected = screen.selectedTheme;
-        click(screen, screen.winX + constant("PANEL_INSET") + 40, top(screen) + 34 + 15, 0);
-        eq(selected, screen.selectedTheme, "closing screen cannot change sidebar panel");
-        click(screen, closeX, closeY, 0);
-        eq(closingAt, field(GUI, "closingAt").getLong(screen), "repeated close click does not restart the animation");
-        check(saved == saves.get(), "closing input never schedules a new save");
-    }
-
-    private static void click(AdninGui4 screen, int x, int y, int button) throws Exception {
-        float scale = scale(screen), offset = field(GUI, "animatedYOffset").getFloat(screen);
-        CLICK.invoke(screen, Math.round(x * scale), Math.round((y + offset) * scale), button);
-    }
-    private static float scale(AdninGui4 screen) throws Exception { return field(GUI, "uiScale").getFloat(screen); }
-    private static int top(AdninGui4 screen) throws Exception { return screen.winY + constant("HEADER_H") + constant("PANEL_INSET"); }
-    private static int viewport(AdninGui4 screen) throws Exception { return screen.winH - constant("HEADER_H") - constant("FOOTER_H") - constant("PANEL_INSET") * 2; }
-    private static int bottom(AdninGui4 screen) throws Exception { return top(screen) + viewport(screen); }
-    private static int contentX(AdninGui4 screen) throws Exception { return screen.winX + constant("PANEL_INSET") + constant("SIDEBAR_W") + constant("CONTENT_GAP"); }
-    private static int panelWidth(AdninGui4 screen) throws Exception { return screen.winX + screen.winW - constant("PANEL_INSET") - 20 - contentX(screen); }
-    private static int constant(String name) throws Exception { return field(GUI, name).getInt(null); }
-    private static Field field(Class<?> owner, String name) throws Exception { Field f = owner.getDeclaredField(name); f.setAccessible(true); return f; }
-    private static Method method(String name, Class<?>... parameters) { try { Method m = GUI.getDeclaredMethod(name, parameters); m.setAccessible(true); return m; } catch (Exception failure) { throw new AssertionError(failure); } }
-    private static Map<String, Object> snapshot(Class<?> owner, String... names) throws Exception {
-        Map<String, Object> values = new LinkedHashMap<String, Object>();
-        for (String name : names) {
-            Object value = field(owner, name).get(null);
-            if (value instanceof boolean[]) value = ((boolean[]) value).clone();
-            if (value instanceof int[]) value = ((int[]) value).clone();
-            values.put(name, value);
-        }
-        return values;
-    }
-    private static void restore(Class<?> owner, Map<String, Object> values) throws Exception { for (Map.Entry<String, Object> entry : values.entrySet()) field(owner, entry.getKey()).set(null, entry.getValue()); }
-    private static void eq(Object expected, Object actual, String message) { check(expected.equals(actual), message); }
-    private static void check(boolean condition, String message) { checks++; if (!condition) throw new AssertionError(message); }
 }

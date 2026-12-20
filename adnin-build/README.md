@@ -1,4 +1,22 @@
-# Adnin build v24
+# AdOverlay v26 — Native Liquid Glass
+
+The configuration panel and Tab use the shared native OpenGL renderer on
+Lunar, Badlion/Vanilla and Forge 1.8.9. The configuration interface includes
+elastic hover/press animation, capsule controls, a fixed circular close button,
+background blur/transparency and the existing 10–140% whole-panel scale.
+
+This build does not embed or launch WebView2, a browser UI, the .NET offscreen
+host, a browser loader or a runtime downloader. Windows notifications use the
+native glass popup. Existing user settings continue to use the shared profile.
+
+Use the standalone AdOverlay-v26.exe. The target still needs a supported
+64-bit Windows Minecraft 1.8.9 client and a working OpenGL graphics driver.
+No WebView2 installation is required for these interfaces.
+
+The Liquid Glass UI and Glisse license notices are retained for the native
+design/optics adaptation. Official web component source files were not edited.
+Offline compatibility and render tests do not establish behavior in every
+live client, driver or mod pack; release evidence lists the actual checks.
 
 ## Forge 1.8.9 injection support
 
@@ -598,6 +616,8 @@ Do not share `config.properties` or old personal configuration files. `adnin-run
 ## Build
 
 Run `Build.ps1` in Windows PowerShell. Optional arguments let you supply `-Toolchain`, `-CMake`, `-Ninja`, `-Nasm`, `-Jdk`, `-Python`, `-RuntimeClasspath`, `-VanillaJar`, and `-BuildDirectory`. Install the Python package in `requirements.txt` in the selected Python environment.
+
+For v25 Liquid Glass, run `npm ci` in `ui-web`, then pass `-WebView2Sdk` with the extracted Microsoft.Web.WebView2 1.0.4370.26 package directory, `-Npm` with the path to `npm.cmd`, and `-WebView2Bootstrapper` with the reviewed Microsoft Evergreen WebView2 bootstrapper when running `Build.ps1`. The EXE embeds the React bundle, loader, offscreen renderer and online installer. It reuses the installed Evergreen Runtime. A computer without a compatible Runtime needs internet for the first installation. `Adnin.exe --preview-ui success` and `Adnin.exe --preview-ui failed` open the result windows independently of Minecraft. The Win32 renderer is available when WebView2 Evergreen cannot start.
 
 For a separate v21 build directory, run `.\Build.ps1 -BuildDirectory build-v21`. If the vanilla 1.8.9 JAR cannot be discovered locally, pass `-VanillaJar` with its full path. After the build and its checks complete, package it with `python scripts/package.py --build build-v21 --version v21` from the project directory. The usage ZIP contains only `Adnin.exe`; the source archive and release manifest are separate maintenance artifacts. Packaging verifies both payloads and their compiled Java source/mapping hashes, and preserves earlier versioned archives. `AdninGuiNewChat` is retained dormant only in the Lunar payload; the compatibility build compiles and hashes it as an active entrypoint. `AdninClientPump` is Lunar-specific and is not compiled into the compatibility payload. Both sources remain privacy-checked and included in the source archive.
 

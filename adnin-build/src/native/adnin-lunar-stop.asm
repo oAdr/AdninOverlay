@@ -2,7 +2,7 @@
 ; JNIEnv remains at caller RSP+0x30. Only a client-authorized fresh End gesture
 ; may produce Java acknowledgement 1; background keys are never inspected here.
 ; Polling continues after key release so pending lifecycle work can drain.
-; Missing requests, busy callbacks and JNI failures defer native unloading.
+; Never enter the original unmap path: the JVM may retain compiled JNI targets.
 db 'ADNLST01'
 dd lunar_stop-$$, lunar_stop_end-$$, lunar_stop_unwind-$$
 lunar_stop:
@@ -10,6 +10,8 @@ lunar_stop:
 .p1:
     sub rsp, 0x30
 .prolog:
+    cmp dword [rel $$-CODE_RVA+INPUT_PHASE],3
+    je .done
     mov rbx, [rsp+0x70]
     mov rcx, rbx
     lea rdx, [lunar_stop_name]
@@ -17,12 +19,10 @@ lunar_stop:
     xor r9d, r9d
     call invoke_int
     cmp eax, 1
-    jne .blocked
-    call input_detach            ; explicit request only; retain mapped input chain on failure
-    jmp .done
-.blocked:
-    xor eax,eax
+    jne .done
+    call input_detach
 .done:
+    xor eax,eax
     add rsp, 0x30
     pop rbx
     ret

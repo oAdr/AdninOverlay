@@ -18,12 +18,13 @@ extends avt {
     }
 
     public void a(eu eu2) {
-        if (eu2 != null && AdninGuiNewChat.nativeShouldSuppressIncomingChat(eu2)) {
+        boolean overlay = eu2 != null && !AdninGameModules.isStopped();
+        if (overlay && AdninGuiNewChat.nativeShouldSuppressIncomingChat(eu2)) {
             AdninGuiNewChat.nativeOnIncomingChat(eu2);
             return;
         }
         this.delegate.a(eu2);
-        if (eu2 != null) {
+        if (overlay) {
             AdninGuiNewChat.nativeOnIncomingChat(eu2);
         }
     }

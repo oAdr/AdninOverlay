@@ -5,6 +5,7 @@ public class AdninClientPump
 implements Runnable {
     @Override
     public void run() {
+        if (AdninGameModules.isStopped()) return;
         try {
             AdninFeatures.ensureInitialized();
             AdninFeatures.refreshIgnoredPlayers(net.minecraft.client.Minecraft.getMinecraft());

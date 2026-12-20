@@ -3,7 +3,7 @@
 Existing section addresses, exports, imports and base relocations stay fixed.
 Original CALL instructions gain optional callbacks that preserve their
 original routines. Two Seraph-only prefix calls use a leaf SSO constructor;
-the column catalog gains two native-owned descriptors before configuration
+the column catalog gains native-owned descriptors before configuration
 ordering. Layout and headers remain driven by that same native column model.
 The merged x64 exception table includes the bridge's real unwind records.
 Runtime behavior still needs a separate game test.
@@ -21,11 +21,13 @@ import reembed
 import native_anticheat
 import native_replay
 import native_replay_stats
+import native_tab_stats
 import native_replay_denick
 import native_number_poll
 import native_api_policy
 import native_tick_hook
 import native_headers
+import native_tab_glass
 import native_scheduler
 import native_process_entry
 import native_game_state
@@ -90,9 +92,12 @@ FUNCTION_NAMES += native_input_hooks.FUNCTION_NAMES
 FUNCTION_NAMES += ('chatPollTail',)
 FUNCTION_NAMES += ('configSave',)
 FUNCTION_NAMES += native_player_policy.FUNCTIONS
-LUNAR_FUNCTION_NAMES = FUNCTION_NAMES + ('lunarSchedule', 'lunarStop', 'partyMode')
+FUNCTION_NAMES += native_tab_glass.FUNCTIONS
+FUNCTION_NAMES += native_tab_stats.FUNCTIONS
+LUNAR_FUNCTION_NAMES = FUNCTION_NAMES + ('lunarSchedule', 'lunarStop', 'partyMode', 'starsNewLookup')
 LUNAR_UNLOAD_SITE = 0x150da
 LUNAR_UNLOAD_BEFORE = bytes.fromhex('ff1548a51100')
+LUNAR_ROW_CELL_LOOKUP = 0x8d2ed
 
 
 def require(value, message):
@@ -163,6 +168,13 @@ def read_metadata(payload, code_rva):
             and header_at + 20 <= len(payload), 'Missing or ambiguous Overlay header metadata')
     begin, end, unwind = struct.unpack_from('<3I', payload, header_at + 8)
     result.update(header=begin, headerBegin=begin, headerEnd=end, headerUnwind=unwind)
+    tab_at = payload.find(b'ADNTAB01')
+    require(tab_at >= 160 and payload.find(b'ADNTAB01', tab_at+1) < 0 and tab_at+44 <= len(payload),
+            'Missing or ambiguous Tab glass metadata')
+    tab_values = struct.unpack_from('<9I', payload, tab_at+8)
+    for index, name in enumerate(native_tab_glass.FUNCTIONS):
+        begin, end, unwind = tab_values[index*3:index*3+3]
+        result.update({name: begin, name+'Begin': begin, name+'End': end, name+'Unwind': unwind})
     game_at=payload.find(b'ADNGAM01')
     require(game_at>=160 and payload.find(b'ADNGAM01',game_at+1)<0 and game_at+20<=len(payload),
             'Missing or ambiguous game-state metadata')
@@ -254,6 +266,11 @@ def read_metadata(payload, code_rva):
                 'Missing or ambiguous Lunar Party mode metadata')
         begin,end,unwind = struct.unpack_from('<3I',payload,party_at+8)
         result.update(partyMode=begin,partyModeBegin=begin,partyModeEnd=end,partyModeUnwind=unwind)
+        stars_at = payload.find(b'ADNSTR01')
+        require(stars_at >= 160 and payload.find(b'ADNSTR01', stars_at+1) < 0 and stars_at+20 <= len(payload),
+                'Missing or ambiguous Lunar Stars New metadata')
+        begin, end, unwind = struct.unpack_from('<3I', payload, stars_at+8)
+        result.update(starsNewLookup=begin, starsNewLookupBegin=begin, starsNewLookupEnd=end, starsNewLookupUnwind=unwind)
     result.update(native_input_hooks.read_metadata(payload,code_rva,require))
     chat_at = payload.find(b'ADNCHP01')
     require(chat_at >= 160 and payload.find(b'ADNCHP01',chat_at+1)<0 and chat_at+20<=len(payload),
@@ -265,11 +282,13 @@ def read_metadata(payload, code_rva):
             'Missing or ambiguous shared-config metadata')
     begin,end,unwind = struct.unpack_from('<3I',payload,config_at+8)
     result.update(configSave=begin,configSaveBegin=begin,configSaveEnd=end,configSaveUnwind=unwind)
+    result.update(native_tab_stats.read_metadata(payload))
     for name in (LUNAR_FUNCTION_NAMES if stop_at >= 0 else FUNCTION_NAMES):
         begin, end, unwind = (result[name + suffix] for suffix in ('Begin', 'End', 'Unwind'))
         require(result['headerSize'] <= begin < end <= len(payload), 'Invalid bridge function: ' + name)
         require(unwind % 4 == 0 and end <= unwind < len(payload), 'Invalid bridge unwind: ' + name)
-        handlers = {'replayStats': 'replayStatsFrameCleanup', 'replayStatsQueue': 'replayStatsCleanup'}
+        handlers = {'replayStats': 'replayStatsFrameCleanup', 'replayStatsQueue': 'replayStatsCleanup',
+                    'tabStatsQueue': 'replayStatsCleanup'}
         expected_flags = 0x21 if name == 'chatPollTail' else 0x11 if name in handlers else 1
         require(payload[unwind] == expected_flags, 'Unexpected bridge unwind flags: ' + name)
         code_count = payload[unwind + 2]
@@ -300,6 +319,14 @@ def compile_bridge(nasm, rva, image_base, state_rva=None):
     return payload, read_metadata(payload, rva)
 
 
+def welcome_toast_patch(pe, site, target):
+    """Mark only the legacy in-game welcome toast as complete."""
+    require(pe.get_data(site, 5) == call_bytes(site, target)
+            and pe.get_data(site + 5, 6) == bytes.fromhex('84c07407c605'),
+            'In-game welcome toast caller changed')
+    return pe.get_offset_from_rva(site), bytes.fromhex('b801000000'), 'Suppress in-game welcome toast'
+
+
 def rebuild(data, nasm):
     pe = pefile.PE(data=data)
     require(pe.FILE_HEADER.Machine == 0x8664 and pe.OPTIONAL_HEADER.Magic == 0x20b,
@@ -322,6 +349,10 @@ def rebuild(data, nasm):
     for site, target, _ in HOOKS:
         require(pe.get_data(site, 5) == call_bytes(site, target),
                 'Original CALL bytes changed at RVA ' + hex(site))
+    require(pe.get_data(LUNAR_ROW_CELL_LOOKUP - 10, 10) == bytes.fromhex('4d8bc5488d55f8498bca')
+            and pe.get_data(LUNAR_ROW_CELL_LOOKUP, 5) == call_bytes(LUNAR_ROW_CELL_LOOKUP, 0x45d0)
+            and pe.get_data(LUNAR_ROW_CELL_LOOKUP + 5, 4) == bytes.fromhex('488b4808'),
+            'Lunar Tab row cell lookup or live arguments changed')
     require(pe.get_data(0x87bfc, 13) == bytes.fromhex('e81f2a020084c00f8430030000')
             and pe.get_data(0x87f0a, 19) == bytes.fromhex('4c8d8d302500004d8b4608488b542458498bcd'),
             'Skin success-only guard or plain-chat ABI changed')
@@ -333,10 +364,12 @@ def rebuild(data, nasm):
     payload, meta = compile_bridge(nasm, rva, pe.OPTIONAL_HEADER.ImageBase)
     replay_overlay = native_replay.reviewed_patches(pe, 'lunar', rva, meta)
     replay_stats = native_replay_stats.reviewed_hook(pe, 'lunar', rva, meta)
+    tab_stats = native_tab_stats.reviewed_hooks(pe, 'lunar')
     replay_denick = native_replay_denick.reviewed_patch(pe, 'lunar', rva, meta)
     number_polling = native_number_poll.reviewed_patches(pe, 'lunar', rva, meta)
     api_policy = native_api_policy.reviewed_patches(pe, 'lunar', rva, meta)
     header_localization = native_headers.reviewed_patches(pe, 'lunar', rva, meta)
+    tab_glass = native_tab_glass.reviewed_patches(pe, 'lunar', rva, meta)
     scheduler = native_scheduler.reviewed_hook(pe,rva,meta)
     process_entry = native_process_entry.reviewed_patch(pe,'lunar',rva,meta)
     game_state = native_game_state.reviewed_hook(pe,'lunar',rva,meta)
@@ -371,7 +404,7 @@ def rebuild(data, nasm):
     input_hooks = native_input_hooks.reviewed_patches(pe,'lunar',rva,meta,state_rva,require)
     section_data = payload + bytes(table_offset - len(payload)) + table
     raw_size = align(len(section_data), file_alignment)
-    state = native_input_hooks.STATE_MAGIC + bytes(native_input_hooks.STATE_SIZE-8)
+    state = native_input_hooks.STATE_MAGIC + bytes(native_input_hooks.STATE_SIZE - 8 + native_tab_stats.STATE_BYTES)
     state_raw = raw + raw_size
     state_raw_size = align(len(state),file_alignment)
     image_size = align(state_rva + len(state), section_alignment)
@@ -390,10 +423,15 @@ def rebuild(data, nasm):
 
     shared_config = native_shared_config.reviewed_hook(pe, 'lunar', rva, meta)
     hooks = []
+    patch(*welcome_toast_patch(pe, 0x1d05c, 0x389c0))
     patch(process_entry['offset'],bytes.fromhex(process_entry['after']),process_entry['reason'])
     for site, target, name in HOOKS:
         replacement = rva + meta[name]
         patch(pe.get_offset_from_rva(site), call_bytes(site, replacement), 'Optional JNI ' + name + ' bridge')
+        hooks.append(dict(callRva=site, originalTargetRva=target, bridgeTargetRva=replacement, callback=name))
+    for site, target, name in tab_stats:
+        replacement = rva + meta[name]
+        patch(pe.get_offset_from_rva(site), call_bytes(site, replacement), 'Ordinary Tab stats ' + name)
         hooks.append(dict(callRva=site, originalTargetRva=target, bridgeTargetRva=replacement, callback=name))
     patch(pe.get_offset_from_rva(legacy_anticheat['callRva']), native_anticheat.REPLACEMENT,
           legacy_anticheat['reason'])
@@ -410,13 +448,18 @@ def rebuild(data, nasm):
         patch(pe.get_offset_from_rva(item['siteRva']),bytes.fromhex(item['after']),item['reason'])
     for item in header_localization['patches']:
         patch(pe.get_offset_from_rva(item['siteRva']), bytes.fromhex(item['after']), item['reason'])
+    patch(pe.get_offset_from_rva(LUNAR_ROW_CELL_LOOKUP),
+          call_bytes(LUNAR_ROW_CELL_LOOKUP, rva + meta['starsNewLookup']),
+          'Read cached Bedwars Stars for Lunar Stars New cells')
+    for item in tab_glass['patches']:
+        patch(pe.get_offset_from_rva(item['siteRva']), bytes.fromhex(item['after']), item['reason'])
     for item in input_hooks['patches']:
         patch(pe.get_offset_from_rva(item['siteRva']),bytes.fromhex(item['after']),item['reason'])
     chat_site = chat_poll['siteRva']
     patch(pe.get_offset_from_rva(chat_site), b'\xe9'+struct.pack('<i',chat_poll['bridgeTargetRva']-chat_site-5)+b'\x90',
           chat_poll['reason'])
     patch(pe.get_offset_from_rva(LUNAR_UNLOAD_SITE), call_bytes(LUNAR_UNLOAD_SITE, rva + meta['lunarStop']) + b'\x90',
-          'Require a client-authorized unload request and Java stop acknowledgement; never read system-wide End state')
+          'Detach overlay input after a client-authorized stop and keep JNI code mapped until process exit')
     patch(pe.FILE_HEADER.get_field_absolute_offset('NumberOfSections'),
           struct.pack('<H', pe.FILE_HEADER.NumberOfSections + 2), 'Append executable bridge and non-executable input state sections')
     patch(pe.OPTIONAL_HEADER.get_field_absolute_offset('SizeOfImage'), struct.pack('<I', image_size), 'Bridge image size')
@@ -454,7 +497,7 @@ def rebuild(data, nasm):
                   patches=patches, legacyAnticheat=legacy_anticheat, gameTickHook=game_tick_hook,
                   replayOverlay=replay_overlay, replayStats=replay_stats, replayDenicker=replay_denick, numberPolling=number_polling,
                   nativeApiPolicy=api_policy, skinDenickerPolicy=skin_policy, grayPlayerPolicy=player_policy,
-                  headerLocalization=header_localization, schedulerLocalReference=scheduler,
+                  headerLocalization=header_localization, tabGlass=tab_glass, schedulerLocalReference=scheduler,
                   processTerminationGuard=process_entry, nativeGameState=game_state, nativeChatPolling=chat_poll,
                   lunarPartyModeHandoff=party_mode,
                   sharedConfiguration=shared_config,
@@ -463,8 +506,8 @@ def rebuild(data, nasm):
                     originalIatRva=0x12f628, stopOwner='AdninGui4', stopMethod='nativeStopGameModules',
                     descriptor='()I', requiredAcknowledgement=1, initializerEnvStackOffset=0x30,
                     systemKeyPolling=False, requiresClientAuthorizedRequest=True, originalPollIntervalMs=20,
-                    requestSurvivesKeyRelease=True,
-                    failureAction='return zero; defer native cleanup and unload'),
+                    requestSurvivesKeyRelease=True, nativeMappedUntilProcessExit=True,
+                    failureAction='return zero; retry input detachment when safe'),
                   gameRuntimeTested=False, originalDllExecutedByBuild=False,
                   skinSuccessOutput=dict(callRva=0x87f1d, successGetterCallRva=0x87bfc,
                                          successGetterRva=0xaa620, noSuccessSkipRva=0x87f39,

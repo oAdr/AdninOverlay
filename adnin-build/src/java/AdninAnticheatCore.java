@@ -484,7 +484,7 @@ public final class AdninAnticheatCore {
         Set<String> out = new LinkedHashSet<String>();
         if (value == null) return out;
         String bounded = value.substring(0, Math.min(4096, value.length()));
-        for (String token : bounded.split(",")) {
+        for (String token : bounded.split("[,\uFF0C]")) {
             String name = token.trim();
             if (validPlayerName(name)) out.add(lower(name));
             if (out.size() >= 128) break;

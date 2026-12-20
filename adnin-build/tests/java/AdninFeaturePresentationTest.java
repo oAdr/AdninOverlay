@@ -31,18 +31,16 @@ public final class AdninFeaturePresentationTest {
         playerColors();
         teamPriority();
         urchinMessages();
-        botMessages();
         skinMessages();
         urchinErrorThrottle();
         tabTagTypes();
         overlayNamesAndLabels();
-        botPartyPolicy();
         check(!field("initialized").getBoolean(null), "Presentation never starts feature integration");
         check(field("settingsPath").get(null) == null, "Presentation never reads or writes personal settings");
         check(field("world").get(null) == null, "Presentation never initializes a game world");
         check(field("apiCompleted").getLong(null) == 0, "Presentation performs no API work");
         System.out.println("AdninFeaturePresentationTest: " + checks
-                + " checks passed; real-name colors, team priority, per-tag presentation and verified-only Bot party queue; no game, network, settings or sends");
+                + " checks passed; roster colors, team priority, tag and Skin Denicker presentation; no game, network, settings or sends");
     }
 
     private static void skinMessages() {
@@ -167,46 +165,6 @@ public final class AdninFeaturePresentationTest {
         eq("", AdninFeatures.formattedUrchinMessage("Bad Name", "\u00a7cBad Name", values), "Invalid name cannot produce an Urchin announcement");
     }
 
-    private static void botMessages() {
-        String nick = "UnitNick", real = "RealPlayer";
-        String message = AdninFeatures.formattedBotMessage(nick, "\u00a76[RANK] \u00a7a" + nick,
-                real, "\u00a7c[OTHER] \u00a7b" + real, true, "");
-        eq("Bot Denicker UnitNick → RealPlayer", plain(message), "Verified Bot message keeps its existing visible content");
-        check(message.startsWith("\u00a76Bot Denicker\u00a7r "), "Gold Bot title ends with an explicit reset");
-        wordColor(message, "Bot Denicker", '6', "Bot title is gold");
-        wordColor(message, nick, 'a', "Nick uses its own name color rather than the rank color");
-        wordColor(message, real, 'b', "Resolved name uses its independently supplied nametag color");
-        neutralSeparators(message, '→');
-        check(message.endsWith("\u00a7r"), "Successful Bot message cannot leak name color to following text");
-        String gradientNick = "\u00a76[RANK] \u00a7cU\u00a7anitNick";
-        String inherited = AdninFeatures.formattedBotMessage(nick, gradientNick, real, null, true, "");
-        wordColor(inherited, real, 'c', "Hidden real identity inherits the first actual nick-name color, never the rank color");
-        String unrelated = AdninFeatures.formattedBotMessage(nick, gradientNick, real, "\u00a7eOtherPlayer", true, "");
-        wordColor(unrelated, real, 'c', "Unrelated formatted text cannot supply the resolved player's color");
-        String noNames = AdninFeatures.formattedBotMessage(nick, null, real, null, true, "");
-        wordColor(noNames, nick, 'f', "Missing nick formatting falls back to white");
-        wordColor(noNames, real, 'f', "Missing real formatting inherits the white fallback");
-        String absent = AdninFeatures.formattedBotMessage(nick, "\u00a7a" + nick, "", null, false, "");
-        eq("Bot Denicker UnitNick → No results", plain(absent), "Empty lookup has a fixed local result");
-        wordColor(absent, "Bot Denicker", '6', "No-result title remains gold");
-        wordColor(absent, nick, 'a', "No-result message still preserves the nick color");
-        wordColor(absent, "No results", 'c', "No results is red");
-        String failed = AdninFeatures.formattedBotMessage(nick, "\u00a7a" + nick, "", null, false, "fixture-error-payload");
-        eq("Bot Denicker UnitNick → Request failed. Will retry.", plain(failed), "Lookup errors use a fixed safe message");
-        wordColor(failed, "Request failed. Will retry.", 'c', "Complete request-failure content is red");
-        check(!failed.contains("fixture-error-payload"), "External error contents are never echoed");
-        String unverified = AdninFeatures.formattedBotMessage(nick, "\u00a7a" + nick, real, "\u00a7b" + real, false, "profile-unavailable");
-        wordColor(unverified, nick, 'a', "Unverified result preserves original nick color");
-        wordColor(unverified, real, 'b', "Unverified result preserves independently supplied real-name color");
-        wordColor(unverified, "(account verification unavailable; will retry)", 'c', "Complete verification-unavailable note is red");
-        for (String errorMessage : new String[]{absent, failed, unverified}) {
-            check(errorMessage.endsWith("\u00a7r"), "Every error message ends with reset");
-            neutralSeparators(errorMessage, '→');
-        }
-        eq("", AdninFeatures.formattedBotMessage("Bad Name", null, real, null, true, ""), "Invalid nick cannot produce a Bot announcement");
-        eq("/pc Bot Denicker UnitNick → RealPlayer", AdninFeatures.partyCommands(message).get(0), "Bot colors never enter transmitted party text");
-    }
-
     private static void urchinErrorThrottle() throws Exception {
         Method method = AdninFeatures.class.getDeclaredMethod("urchinErrorForChat", String.class, long.class);
         method.setAccessible(true);
@@ -254,73 +212,6 @@ public final class AdninFeaturePresentationTest {
         check(!actual.contains("First") && !actual.contains("Second"), "Tab excludes full tag reasons");
     }
 
-    @SuppressWarnings("unchecked")
-    private static void botPartyPolicy() throws Exception {
-        Method apply = AdninFeatures.class.getDeclaredMethod("applyBotResult", String[].class, long.class, Minecraft.class);
-        apply.setAccessible(true);
-        Field epoch = field("botGeneration");
-        Set<String> present = (Set<String>) field("present").get(null);
-        Set<String> announced = (Set<String>) field("announced").get(null);
-        Map<String, String> profiles = (Map<String, String>) field("botProfiles").get(null);
-        Map<String, Long> requested = (Map<String, Long>) field("requested").get(null);
-        Set<String> oldPresent = new HashSet<String>(present), oldAnnounced = new HashSet<String>(announced);
-        Map<String, String> oldProfiles = new HashMap<String, String>(profiles);
-        Map<String, Long> oldRequested = new HashMap<String, Long>(requested);
-        int oldEpoch = epoch.getInt(null);
-        boolean oldOutput = AdninGui4.chatOutputDenick;
-        AdninFeatures.setGameActive(true);
-        try {
-            epoch.setInt(null, 31);
-            AdninGui4.chatOutputDenick = true;
-            for (String[] failure : new String[][]{
-                    result("", "", ""), result("request-failed", "", ""), result("profile-unavailable", "RealPlayer", ""),
-                    result("request-failed", "RealPlayer", UUID4), result("", "Invalid Name", UUID4),
-                    result("", "RealPlayer", null), result("", "RealPlayer", "not-a-uuid"),
-                    result("", "RealPlayer", UUID4.replace("-", "")),
-                    result("", "RealPlayer", "12345678-1234-3234-8234-123456789abc"),
-                    result("", "RealPlayer", "12345678-1234-4234-7234-123456789abc")}) {
-                reset(present, announced, profiles, requested);
-                invoke(apply, failure, NOW);
-                check(AdninFeatures.pollPartyCommand(NOW) == null, "Unverified, empty and failed Bot outcomes stay out of party chat");
-                check(profiles.isEmpty(), "Unverified outcomes cannot populate native identity cache");
-                check(!announced.isEmpty(), "Local-only result still passes the announcement branch");
-            }
-            reset(present, announced, profiles, requested);
-            invoke(apply, result("profile-unavailable", "RealPlayer", ""), NOW);
-            check(requested.containsKey("bot:unitnick"), "Unavailable profile receives a retry stamp");
-            invoke(apply, result("", "RealPlayer", UUID4.toUpperCase(java.util.Locale.ROOT)), NOW + 1);
-            eq("/pc Bot Denicker UnitNick → RealPlayer", AdninFeatures.pollPartyCommand(NOW + 1), "Later verified success is not suppressed by earlier unverified result");
-            eq("RealPlayer|" + UUID4, profiles.get("unitnick"), "Verified UUID is normalized for native handoff");
-            invoke(apply, result("", "RealPlayer", UUID4), NOW + 31000);
-            check(AdninFeatures.pollPartyCommand(NOW + 31000) == null, "Repeated success is deduplicated beyond queue dedup interval");
-            reset(present, announced, profiles, requested);
-            invoke(apply, result("", "", ""), NOW);
-            invoke(apply, result("", "RealPlayer", UUID4), NOW + 1);
-            check(AdninFeatures.pollPartyCommand(NOW + 1) != null, "No-results followed by success can emit once");
-            check(AdninFeatures.pollPartyCommand(NOW + 1) == null, "Success enqueues only one message");
-            reset(present, announced, profiles, requested);
-            AdninGui4.chatOutputDenick = false;
-            invoke(apply, result("", "RealPlayer", UUID4), NOW);
-            check(AdninFeatures.pollPartyCommand(NOW) == null && profiles.containsKey("unitnick"), "Output disabled preserves verified identity locally without party output");
-            AdninGui4.chatOutputDenick = true;
-            reset(present, announced, profiles, requested);
-            String[] stale = result("", "RealPlayer", UUID4); stale[0] = "30";
-            invoke(apply, stale, NOW);
-            check(announced.isEmpty() && profiles.isEmpty() && AdninFeatures.pollPartyCommand(NOW) == null, "Stale settings epoch is ignored");
-            present.clear();
-            invoke(apply, result("", "RealPlayer", UUID4), NOW);
-            check(announced.isEmpty() && profiles.containsKey("unitnick")
-                    && AdninFeatures.pollPartyCommand(NOW) == null,
-                    "Departed player result is cached without entering party output");
-            for (String[] malformed : new String[][]{null, new String[0], new String[]{"31", "bot"}}) invoke(apply, malformed, NOW);
-            check(AdninFeatures.pollPartyCommand(NOW) == null, "Malformed callback arrays are ignored");
-        } finally {
-            present.clear(); present.addAll(oldPresent); announced.clear(); announced.addAll(oldAnnounced);
-            profiles.clear(); profiles.putAll(oldProfiles); requested.clear(); requested.putAll(oldRequested);
-            epoch.setInt(null, oldEpoch); AdninGui4.chatOutputDenick = oldOutput; AdninFeatures.clearPartyQueue();
-        }
-    }
-
     private static final class FixturePlayer extends NetworkPlayerInfo {
         private final ScorePlayerTeam team;
         private final IChatComponent display;
@@ -332,11 +223,6 @@ public final class AdninFeaturePresentationTest {
         @Override public IChatComponent getDisplayName() { return display; }
     }
 
-    private static void reset(Set<String> present, Set<String> announced, Map<String, String> profiles, Map<String, Long> requested) {
-        present.clear(); present.add("unitnick"); announced.clear(); profiles.clear(); requested.clear(); AdninFeatures.clearPartyQueue();
-    }
-    private static String[] result(String error, String realName, String uuid) { return new String[]{"31", "bot", "UnitNick", error, "UnitNick", "", realName, uuid}; }
-    private static void invoke(Method method, String[] result, long now) throws Exception { method.invoke(null, (Object) result, now, null); }
     private static Field field(String name) throws Exception { Field value = AdninFeatures.class.getDeclaredField(name); value.setAccessible(true); return value; }
     private static void nameColor(String name, String formatted, String colors, String why) { renderedName(name, AdninFeatures.coloredPlayerName(name, formatted), colors, why); }
     private static void renderedName(String name, String text, String colors, String why) {

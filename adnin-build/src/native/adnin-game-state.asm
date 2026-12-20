@@ -37,6 +37,8 @@ game_active:
     jne .publish
     mov qword [rsp+0x20], 1
 .publish:
+    mov eax, [rsp+0x20]
+    mov [rel $$-CODE_RVA+TAB_STATS_ACTIVE], eax
     mov rcx, rbx
     lea rdx, [game_active_name]
     lea r8, [game_active_sig]

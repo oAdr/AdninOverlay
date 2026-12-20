@@ -42,7 +42,6 @@ public final class AdninApi {
     private static final int MAX_JSON_NODES = 12000;
     private static final String URCHIN_ORIGIN = "https://api.urchin.gg";
     private static final String MOJANG_PROFILE_ORIGIN = "https://api.mojang.com/users/profiles/minecraft/";
-    private static final String BOT_PLACEHOLDER = "(?i)%3c%3e";
 
     private final String json;
     private int position;
@@ -50,105 +49,13 @@ public final class AdninApi {
 
     private AdninApi(String input) { json = input; }
 
-    /**
-     * A user-supplied URL is required. Literal <> and encoded %3C%3E in the query
-     * are replaced with the UTF-8 encoded nickname. An empty q= also works.
-     * Other query parameters are preserved byte for byte. Credentials, fragments,
-     * duplicate q parameters, and placeholders outside the query are rejected.
-     */
-    public static String buildBotUrl(String template, String nick) throws IOException {
-        if (template == null || template.trim().length() == 0) {
-            throw new IOException("Bot API URL is not configured");
-        }
-        if (template.length() > 4096 || hasControl(template)) {
-            throw new IOException("Invalid Bot API URL");
-        }
-        validateQueryName(nick);
-        String normalized = template.trim().replace("<>", "%3C%3E");
-        URI uri = checkedHttpUri(normalized);
-        String query = uri.getRawQuery();
-        if (query == null) throw new IOException("Bot URL needs <> or an empty q= query value");
-        String prefix = uri.getScheme() + "://" + uri.getRawAuthority()
-                + (uri.getRawPath() == null ? "" : uri.getRawPath());
-        if (prefix.toLowerCase(java.util.Locale.ROOT).contains("%3c%3e")) {
-            throw new IOException("Bot placeholder must be in the query");
-        }
-        String encoded = encode(nick);
-        String[] parts = query.split("&", -1);
-        int qCount = 0;
-        boolean replaced = false;
-        StringBuilder result = new StringBuilder(prefix).append('?');
-        for (int i = 0; i < parts.length; i++) {
-            String part = parts[i];
-            int equals = part.indexOf('=');
-            String name = equals < 0 ? part : part.substring(0, equals);
-            String decodedName;
-            try { decodedName = java.net.URLDecoder.decode(name, "UTF-8"); }
-            catch (IllegalArgumentException invalid) { throw new IOException("Invalid Bot query parameter"); }
-            if ("q".equals(decodedName)) {
-                if (++qCount > 1) throw new IOException("Bot URL has duplicate q parameters");
-                if (equals >= 0 && equals == part.length() - 1) {
-                    part = name + "=" + encoded;
-                    replaced = true;
-                }
-            }
-            if (part.toLowerCase(java.util.Locale.ROOT).contains("%3c%3e")) {
-                if (equals < 0 || part.substring(0, equals).toLowerCase(java.util.Locale.ROOT).contains("%3c%3e")) {
-                    throw new IOException("Bot placeholder must be a query value");
-                }
-                part = part.replaceAll(BOT_PLACEHOLDER, java.util.regex.Matcher.quoteReplacement(encoded));
-                replaced = true;
-            }
-            if (i != 0) result.append('&');
-            result.append(part);
-        }
-        if (!replaced) throw new IOException("Bot URL needs <> or an empty q= query value");
-        String value = result.toString();
-        checkedHttpUri(value);
-        return value;
-    }
-
-    /** No-result or conflicting exact matches return an empty string. */
-    public static String parseBotResponse(String body, String nick) throws IOException {
-        validateQueryName(nick);
-        Object root = parseJson(body);
-        if (!(root instanceof Map)) throw new IOException("Invalid Bot response object");
-        Map<?, ?> response = (Map<?, ?>) root;
-        if (response.containsKey("error")) throw new IOException("Bot API reported an error");
-        Object items = response.get("items");
-        if (!(items instanceof List)) return "";
-        String matched = "";
-        for (Object item : (List<?>) items) {
-            if (!(item instanceof Map)) continue;
-            Map<?, ?> record = (Map<?, ?>) item;
-            boolean exact = exactString(record.get("nickname"), nick);
-            Object aliases = record.get("aliases");
-            if (aliases instanceof List) {
-                for (Object alias : (List<?>) aliases) if (exactString(alias, nick)) exact = true;
-            }
-            if (!exact) continue;
-            Object username = record.get("username");
-            // Treat a matching malformed record as inconclusive, not a valid identity.
-            if (!(username instanceof String) || !isPlayerName((String) username)) return "";
-            String value = (String) username;
-            if (matched.length() > 0 && !matched.equalsIgnoreCase(value)) return "";
-            matched = value;
-        }
-        return matched;
-    }
-
-    /** The Bot endpoint never receives an Urchin key or another authentication header. */
-    public static String fetchBot(String userUrl, String nick) throws IOException {
-        return parseBotResponse(fetchJson(buildBotUrl(userUrl, nick), null), nick);
-    }
-
-    /** Resolve a Bot-returned real name on the worker, never in a native callback. */
+    /** Resolve a verified account name through the official profile endpoint. */
     public static String fetchMojangUuid(String realName) throws IOException {
         if (realName == null || !isPlayerName(realName)) throw new IOException("Invalid Mojang player name");
         return parseMojangUuid(fetchJson(MOJANG_PROFILE_ORIGIN + encode(realName), null), realName);
     }
 
-    /** Replay-only absence marker; ordinary Bot and Urchin lookup contracts are unchanged. */
+    /** The replay bridge also needs a definitive absence marker. */
     public static String fetchReplayMojangProfile(String name) throws IOException {
         try {
             return fetchMojangUuid(name);
@@ -326,24 +233,18 @@ public final class AdninApi {
         }
         if (message.equals("Urchin API key is not configured")) return "key-missing";
         if (message.equals("Invalid Urchin API key")) return "key-invalid";
-        if (message.equals("Invalid Urchin player identifier") || message.equals("Invalid Mojang player name")
-                || message.equals("Invalid nickname")) return "invalid-player";
+        if (message.equals("Invalid Urchin player identifier") || message.equals("Invalid Mojang player name")) return "invalid-player";
         if (message.equals("API request timed out")) return "request-timeout";
         if (message.equals("API response is too large") || message.equals("Invalid UTF-8 API response")
                 || message.equals("Unsupported API content encoding") || message.equals("Invalid JSON response")
                 || message.equals("JSON response is too complex") || message.equals("Duplicate JSON key")
                 || message.equals("Invalid JSON number") || message.equals("JSON number is too large")
-                || message.equals("Invalid JSON string") || message.equals("Invalid Bot response object")
-                || message.equals("Bot API reported an error") || message.equals("Invalid Mojang profile object")
+                || message.equals("Invalid JSON string") || message.equals("Invalid Mojang profile object")
                 || message.equals("Mojang API reported an error") || message.equals("Mojang profile name mismatch")
                 || message.equals("Invalid Mojang profile UUID") || message.equals("Mojang profile UUID is not online UUIDv4")) {
             return "response-invalid";
         }
         if (message.equals("Invalid API URL") || message.equals("Urchin key origin check failed")
-                || message.equals("Bot API URL is not configured") || message.equals("Invalid Bot API URL")
-                || message.equals("Bot URL needs <> or an empty q= query value")
-                || message.equals("Bot placeholder must be in the query") || message.equals("Invalid Bot query parameter")
-                || message.equals("Bot URL has duplicate q parameters") || message.equals("Bot placeholder must be a query value")
                 || message.equals("Invalid response limit")) return "configuration-invalid";
         return "request-failed";
     }
@@ -457,10 +358,6 @@ public final class AdninApi {
 
     private static String encode(String value) throws IOException {
         return URLEncoder.encode(value, "UTF-8").replace("+", "%20");
-    }
-
-    private static void validateQueryName(String nick) throws IOException {
-        if (nick == null || nick.length() == 0 || nick.length() > 64 || hasControl(nick)) throw new IOException("Invalid nickname");
     }
 
     private static boolean hasControl(String value) {

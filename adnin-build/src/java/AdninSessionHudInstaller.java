@@ -12,7 +12,7 @@ public class AdninSessionHudInstaller
 implements Runnable {
     @Override
     public void run() {
-        AdninSessionHudInstaller.nativeInstallIngameGui();
+        if (!AdninGameModules.isStopped()) AdninSessionHudInstaller.nativeInstallIngameGui();
     }
 
     static void copyGuiIngameFields(GuiIngame guiIngame, GuiIngame guiIngame2) throws IllegalAccessException {

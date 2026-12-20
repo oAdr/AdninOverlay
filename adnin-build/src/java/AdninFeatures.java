@@ -21,8 +21,7 @@ public final class AdninFeatures implements Runnable {
     // Identity results follow the same bounded policy as Seraph/Replay
     // profiles: verified and explicit no-result values remain readable for
     // ten minutes, while transport/verification failures retry sooner.
-    private static final long SUCCESS_MS = 600000L, FAILURE_MS = 45000L;
-    private static final long CACHE_MS = SUCCESS_MS, SEND_MS = 1500L;
+    private static final long SEND_MS = 1500L;
     private static final int MAX_PARTY_COMMAND_UNITS = 256;
     private static final String PARTY_LIMIT_PROBE = partyLimitProbe();
     private static final java.util.regex.Pattern WHITESPACE = java.util.regex.Pattern.compile("\\s+");
@@ -32,25 +31,9 @@ public final class AdninFeatures implements Runnable {
         "^(?:\\[[^\\]\\r\\n]{1,24}\\]\\s+)*([A-Za-z0-9_]{1,16})(?=\\s|:|$)");
     private static final BlockingQueue<String[]> requests = new ArrayBlockingQueue<String[]>(MAX_PENDING);
     private static final BlockingQueue<String[]> results = new ArrayBlockingQueue<String[]>(MAX_PENDING);
-    private static final BlockingQueue<String[]> nickHints = new ArrayBlockingQueue<String[]>(MAX_PENDING);
     // The sole worker may hold one dequeued Urchin job while rate pacing.
     // Its reference is guarded by this class monitor; it holds strings only.
     private static String[] waitingUrchin;
-    /** One bounded identity record keeps value, provider, status and expiry together. */
-    private static final class BotCacheEntry {
-        final String profile, provider, status;
-        final long expires;
-        BotCacheEntry(String profile, String provider, String status, long expires) {
-            this.profile = profile; this.provider = provider;
-            this.status = status; this.expires = expires;
-        }
-    }
-    private static final ConcurrentMap<String, BotCacheEntry> botCache = new ConcurrentHashMap<String, BotCacheEntry>();
-    // Read-only compatibility mirror for diagnostics/tests; validity always
-    // comes from botCache, so an expiry can never disappear independently.
-    private static final ConcurrentMap<String, String> botProfiles = new ConcurrentHashMap<String, String>();
-    private static final ConcurrentMap<String, Long> candidateTimes = new ConcurrentHashMap<String, Long>();
-    private static final Map<String, Long> requested = new LinkedHashMap<String, Long>();
     private static final Map<String, List<String>> tags = new LinkedHashMap<String, List<String>>();
     private static final Map<String, String> tagLabels = new LinkedHashMap<String, String>();
     private static final AdninUrchinCache urchinCache = new AdninUrchinCache(MAX_CACHE);
@@ -65,17 +48,15 @@ public final class AdninFeatures implements Runnable {
         final Set<String> aliases;
         final Set<UUID> ids;
         final Set<Integer> entities;
-        final Map<String, String> botResults;
         final Map<String, List<String>> tagResults;
         IgnoredPlayers(Set<String> names, Set<UUID> uuids, Set<Integer> entityIds) {
-            this(names,uuids,entityIds,Collections.<String,String>emptyMap(),Collections.<String,List<String>>emptyMap());
+            this(names, uuids, entityIds, Collections.<String,List<String>>emptyMap());
         }
         IgnoredPlayers(Set<String> names, Set<UUID> uuids, Set<Integer> entityIds,
-                Map<String,String> bots, Map<String,List<String>> oldTags) {
+                Map<String,List<String>> oldTags) {
             aliases = Collections.unmodifiableSet(new HashSet<String>(names));
             ids = Collections.unmodifiableSet(new HashSet<UUID>(uuids));
             entities = Collections.unmodifiableSet(new HashSet<Integer>(entityIds));
-            botResults = Collections.unmodifiableMap(new HashMap<String,String>(bots));
             tagResults = Collections.unmodifiableMap(new HashMap<String,List<String>>(oldTags));
         }
     }
@@ -96,13 +77,12 @@ public final class AdninFeatures implements Runnable {
     private static final Map<String, String> nametagNames = new LinkedHashMap<String, String>();
     private static final Deque<String[]> outbox = new ArrayDeque<String[]>();
     private static final Map<String, Long> sent = new LinkedHashMap<String, Long>();
-    private static boolean initialized, warnedUrl;
+    private static boolean initialized;
     private static volatile boolean stopped;
     private static volatile Thread worker;
     private static volatile boolean nativeGameActive;
     private static boolean outputReplayContext;
     private static volatile int generation;
-    private static volatile int botGeneration;
     private static final AtomicReference<Properties> pendingSave = new AtomicReference<Properties>();
     private static volatile Path settingsPath;
     private static Properties settingsSnapshot;
@@ -113,8 +93,7 @@ public final class AdninFeatures implements Runnable {
     private static volatile long urchinSucceeded, urchinFailed;
     private static volatile String urchinLastError = "none";
     private static long diagnosticAt;
-    private static String keySnapshot = "", urlSnapshot = "";
-    private static boolean botSnapshot;
+    private static String keySnapshot = "";
     private static final String PREFIX = "\u00a7b[Adnin]\u00a7r ";
     private static int rowCount;
 
@@ -167,11 +146,6 @@ public final class AdninFeatures implements Runnable {
             if (profileId != null) ignoredIdsScratch.add(profileId);
             addIgnoredAlias(raw);
             addIgnoredAlias(admitted);
-            if (isPlayerName(admitted)) {
-                BotCacheEntry bot = botCache.get(lower(admitted));
-                if (bot != null && "verified".equals(bot.status) && bot.provider.equals(urlSnapshot)
-                        && System.currentTimeMillis() < bot.expires) addIgnoredProfileAlias(bot.profile);
-            }
         }
         count = 0;
         for (EntityPlayer actor : mc.theWorld.playerEntities) {
@@ -210,20 +184,12 @@ public final class AdninFeatures implements Runnable {
         IgnoredPlayers previous = ignoredPlayers;
         if (!previous.aliases.equals(ignoredScratch) || !previous.ids.equals(ignoredIdsScratch)
                 || !previous.entities.equals(ignoredEntitiesScratch)) {
-            Map<String,String> frozenBots = new HashMap<String,String>();
             Map<String,List<String>> frozenTags = new HashMap<String,List<String>>();
             for (String name : ignoredScratch) {
-                if (previous.aliases.contains(name)) {
-                    frozenBots.put(name, previous.botResults.get(name));
-                    frozenTags.put(name, previous.tagResults.get(name));
-                } else {
-                    BotCacheEntry cached = botCache.get(name);
-                    frozenBots.put(name, cached != null && cached.provider.equals(urlSnapshot) ? cached.profile : "");
-                    frozenTags.put(name, tags.get(name));
-                }
+                frozenTags.put(name, previous.aliases.contains(name) ? previous.tagResults.get(name) : tags.get(name));
             }
             ignoredPlayers = ignoredScratch.isEmpty() && ignoredIdsScratch.isEmpty() && ignoredEntitiesScratch.isEmpty()
-                ? NO_IGNORED : new IgnoredPlayers(ignoredScratch, ignoredIdsScratch, ignoredEntitiesScratch, frozenBots, frozenTags);
+                ? NO_IGNORED : new IgnoredPlayers(ignoredScratch, ignoredIdsScratch, ignoredEntitiesScratch, frozenTags);
             nextScan = 0;
         }
     }
@@ -289,30 +255,14 @@ public final class AdninFeatures implements Runnable {
             if (actor.getUniqueID() != null) ids.add(actor.getUniqueID());
             if (actor.getEntityId() > 0) entities.add(actor.getEntityId());
         }
-        BotCacheEntry bot = botCache.get(lower(name));
-        if (bot != null && bot.provider.equals(urlSnapshot) && "verified".equals(bot.status)) {
-            int separator = bot.profile.indexOf('|');
-            if (separator > 0) addPausedAlias(aliases, bot.profile.substring(0, separator));
-        }
-        Map<String,String> bots = new HashMap<String,String>(before.botResults);
         Map<String,List<String>> oldTags = new HashMap<String,List<String>>(before.tagResults);
-        for (String alias : aliases) if (!before.aliases.contains(alias)) {
-            BotCacheEntry cached = botCache.get(alias);
-            bots.put(alias, cached != null && cached.provider.equals(urlSnapshot) ? cached.profile : "");
-            oldTags.put(alias, tags.get(alias));
-        }
-        ignoredPlayers = new IgnoredPlayers(aliases, ids, entities, bots, oldTags);
+        for (String alias : aliases) if (!before.aliases.contains(alias)) oldTags.put(alias, tags.get(alias));
+        ignoredPlayers = new IgnoredPlayers(aliases, ids, entities, oldTags);
         nextScan = 0;
     }
 
     private static void addPausedAlias(Set<String> names, String name) {
         if (names.size() < 1024 && isPlayerName(name)) names.add(lower(name));
-    }
-
-    private static void addIgnoredProfileAlias(String profile) {
-        if (profile == null) return;
-        int separator = profile.indexOf('|');
-        if (separator > 0) addIgnoredAlias(profile.substring(0, separator));
     }
 
     public static synchronized void ensureInitialized() {
@@ -361,30 +311,16 @@ public final class AdninFeatures implements Runnable {
                 List<String> data = new ArrayList<String>();
                 String error = "";
                 try {
-                    if ("bot".equals(job[1])) {
-                        String realName = AdninApi.fetchBot(job[4], job[2]);
-                        data.add(realName);
-                        if (!realName.isEmpty()) {
-                            try { data.add(AdninApi.fetchMojangUuid(realName)); }
-                            catch (IOException unavailable) { error = "profile-unavailable"; }
-                        }
-                    } else data.addAll(AdninApi.fetchUrchin(job[3], job[4]));
+                    data.addAll(AdninApi.fetchUrchin(job[3], job[4]));
                 } catch (IOException failure) {
-                    error = "urchin".equals(job[1]) ? AdninApi.errorCode(failure) : "request-failed";
+                    error = AdninApi.errorCode(failure);
                 }
-                if ("urchin".equals(job[1])) {
-                    if (error.isEmpty()) urchinSucceeded++; else urchinFailed++;
-                    urchinLastError = error.isEmpty() ? "none" : error;
-                }
+                if (error.isEmpty()) urchinSucceeded++; else urchinFailed++;
+                urchinLastError = error.isEmpty() ? "none" : error;
                 List<String> result = new ArrayList<String>();
                 result.add(job[0]); result.add(job[1]); result.add(job[2]); result.add(error);
                 result.add(job[3]); result.add(job[5]);
                 result.addAll(data);
-                // Keep the provider bound to the response. A result that
-                // arrives after the setting changes must never populate the
-                // next provider's identity cache. Appending it preserves the
-                // existing result indexes consumed by offline fixtures.
-                if ("bot".equals(job[1])) result.add("\u0001" + job[4]);
                 publishResult(job, result.toArray(new String[0]));
                 apiCompleted++;
             } catch (InterruptedException shutdown) {
@@ -403,7 +339,7 @@ public final class AdninFeatures implements Runnable {
     private static boolean currentJob(String[] job) {
         // Urchin content belongs to the identity, not the match which happened
         // to start the HTTP call. Same-key in-flight results remain reusable.
-        return !stopped && job[0].equals(Integer.toString("bot".equals(job[1]) ? botGeneration : generation));
+        return !stopped && "urchin".equals(job[1]) && job[0].equals(Integer.toString(generation));
     }
 
     /** Remove and register a paced job atomically with match/key retirement.
@@ -418,7 +354,6 @@ public final class AdninFeatures implements Runnable {
      * Once HTTP has begun, currentJob still permits its same-key result to
      * populate the cross-match cache after leaving that match. */
     private static synchronized boolean canStartRequest(String[] job) {
-        if (!"urchin".equals(job[1])) return currentJob(job) && !shouldIgnorePlayer(job[2]);
         boolean ownsWaiting = waitingUrchin == job;
         if (ownsWaiting) waitingUrchin = null;
         return ownsWaiting && currentJob(job) && !shouldIgnorePlayer(job[2]) && nativeGameActive
@@ -434,19 +369,7 @@ public final class AdninFeatures implements Runnable {
     private static synchronized void retireFailedPublication(String[] job) {
         if (waitingUrchin == job) waitingUrchin = null;
         if (job == null || !currentJob(job)) return;
-        if ("urchin".equals(job[1])) urchinCache.cancel(Long.parseLong(job[5]), job[3]);
-        else if ("bot".equals(job[1])) {
-            if (shouldIgnorePlayer(job[2])) {
-                // A paused gray observation is not a provider failure. Existing
-                // identity results remain untouched and restoration may retry.
-                requested.remove("bot:" + lower(job[2]));
-                return;
-            }
-            // A full result queue or unexpected worker exception is a failed
-            // attempt, not a ten-minute successful identity cache entry.
-            requested.put("bot:" + lower(job[2]), System.currentTimeMillis() - CACHE_MS + FAILURE_MS);
-            trimMap(requested, MAX_CACHE);
-        }
+        urchinCache.cancel(Long.parseLong(job[5]), job[3]);
     }
 
     /** Native Ingame transition only. No Minecraft calls, network, or file IO. */
@@ -458,8 +381,6 @@ public final class AdninFeatures implements Runnable {
         setGameActive(true);
         matchStarts.incrementAndGet();
         clearPartyQueue();
-        clearAnnouncements("bot:");
-        candidateTimes.clear(); nickHints.clear();
         AdninSkinDenicker.clearContext();
         AdninMatchTeams.beginMatch();
     }
@@ -486,19 +407,17 @@ public final class AdninFeatures implements Runnable {
         AdninQuickBuyProfile.shutdown();
         AdninSkinDenicker.shutdown();
         nativeGameActive = outputReplayContext = false;
-        generation++; botGeneration++;
+        generation++;
         Thread active = worker; worker = null;
         if (active != null) active.interrupt();
-        requests.clear(); results.clear(); nickHints.clear(); matchRequests.clear(); waitingUrchin = null;
-        botCache.clear(); botProfiles.clear();
-        candidateTimes.clear(); requested.clear();
+        requests.clear(); results.clear(); matchRequests.clear(); waitingUrchin = null;
         tags.clear(); tagLabels.clear(); urchinCache.clear(); announced.clear();
         present.clear(); displayNames.clear(); nametagNames.clear();
         ignoredPlayers = NO_IGNORED;
         ignoredScratch.clear(); ignoredIdsScratch.clear(); ignoredEntitiesScratch.clear(); ignoredRosterScratch.clear();
         outputPlayerIds.clear(); outputPlayerActors.clear();
         ignoredWorld = ignoredConnection = null; ignoredAt = Long.MIN_VALUE;
-        clearPartyQueue(); world = null; keySnapshot = ""; urlSnapshot = "";
+        clearPartyQueue(); world = null; keySnapshot = "";
         settingsSnapshot = null;
         if (active == null) pendingSave.set(null);
     }
@@ -515,6 +434,7 @@ public final class AdninFeatures implements Runnable {
         diagnosticAt = System.currentTimeMillis() + 5000;
         Properties p = new Properties();
         p.setProperty("initialized", "true");
+        p.setProperty("configHostStatus", "native-opengl-v26");
         p.setProperty("ticks", Long.toString(ticks));
         p.setProperty("apiCompleted", Long.toString(apiCompleted));
         p.setProperty("nativeEvents", Long.toString(nativeEvents));
@@ -550,45 +470,28 @@ public final class AdninFeatures implements Runnable {
         preparePartyQueue(AdninReplay.isReplay());
         long now = System.currentTimeMillis();
         String key = bounded(AdninGui4.api_urchin, 512).trim();
-        String url = bounded(AdninGui4.botDenickerUrl, 2048).trim();
         boolean changedWorld = world != mc.theWorld;
         boolean changedUrchin = !key.equals(keySnapshot);
-        // Nick/Denick identity and negative cooldowns are session caches like
-        // Seraph: a world transition changes the visible roster, not the URL
-        // provider or the cached identity result.
-        boolean changedBot = !url.equals(urlSnapshot) || botSnapshot != AdninGui4.botDenicker;
         if (changedUrchin) {
             generation++;
             urchinCache.clearPending();
             keySnapshot = key;
             tags.clear(); tagLabels.clear(); matchRequests.clear(); clearAnnouncements("urchin:");
         }
-        if (changedBot) {
-            botGeneration++;
-            urlSnapshot = url; botSnapshot = AdninGui4.botDenicker;
-            nickHints.clear(); requested.clear(); clearAnnouncements("bot:");
-            botCache.clear(); botProfiles.clear();
-            candidateTimes.clear();
-            warnedUrl = false;
-        }
-        if ((changedUrchin || changedBot) && ignoredPlayers != NO_IGNORED) {
+        if (changedUrchin && ignoredPlayers != NO_IGNORED) {
             IgnoredPlayers prior = ignoredPlayers;
-            ignoredPlayers = new IgnoredPlayers(prior.aliases, prior.ids, prior.entities,
-                changedBot ? Collections.<String,String>emptyMap() : prior.botResults,
-                changedUrchin ? Collections.<String,List<String>>emptyMap() : prior.tagResults);
+            ignoredPlayers = new IgnoredPlayers(prior.aliases, prior.ids, prior.entities);
         }
         if (changedWorld) {
             retireQueuedUrchin();
             urchinCache.clearMatch(); tags.clear(); tagLabels.clear(); clearAnnouncements("urchin:");
             world = mc.theWorld;
             present.clear(); displayNames.clear(); nametagNames.clear(); clearPartyQueue(); nextScan = 0;
-            clearAnnouncements("bot:");
-            candidateTimes.clear(); nickHints.clear();
             AdninSkinDenicker.clearContext();
         }
         // Old jobs retain response strings and credentials even though their
         // generation will be rejected. Retire them immediately on transitions.
-        if (changedUrchin || changedBot) discardStaleJobs();
+        if (changedUrchin) discardStaleJobs();
         if (mc.theWorld == null || mc.thePlayer == null || mc.getNetHandler() == null) {
             setGameActive(false); clearPartyQueue(); return;
         }
@@ -607,26 +510,17 @@ public final class AdninFeatures implements Runnable {
         AdninSkinDenicker.tick(mc);
         while (!matchRequests.isEmpty() && requests.offer(matchRequests.peekFirst())) matchRequests.removeFirst();
         for (int i = 0; i < 16; i++) {
-            String[] hint = nickHints.poll();
-            if (hint == null) break;
-            if (hint[0].equals(Integer.toString(botGeneration))) lookupNick(hint[1], now);
-        }
-        for (int i = 0; i < 16; i++) {
             String[] result = results.poll();
             if (result == null) break;
-            if ("bot".equals(result[1])) {
-                applyBotResult(result, now, mc);
-            } else {
-                if (!result[0].equals(Integer.toString(generation))) continue;
-                ignoredAtAction(result[2]); // Freeze visible tags before a respawn-time completion changes them.
-                List<String> playerTags = new ArrayList<String>();
-                for (int j = 6; j < result.length; j++) playerTags.add(cleanText(result[j]));
-                if (!urchinCache.complete(Long.parseLong(result[5]), result[4], playerTags,
-                        result[3].isEmpty(), AdninReplayProfiles.now())) continue;
-                applyUrchinContent();
-                if (result[5].equals(Long.toString(currentMatch)) && !ignoredAtAction(result[2]))
-                    local(urchinErrorForChat(result[3], now), mc);
-            }
+            if (!currentJob(result)) continue;
+            ignoredAtAction(result[2]); // Freeze visible tags before a respawn-time completion changes them.
+            List<String> playerTags = new ArrayList<String>();
+            for (int j = 6; j < result.length; j++) playerTags.add(cleanText(result[j]));
+            if (!urchinCache.complete(Long.parseLong(result[5]), result[4], playerTags,
+                    result[3].isEmpty(), AdninReplayProfiles.now())) continue;
+            applyUrchinContent();
+            if (result[5].equals(Long.toString(currentMatch)) && !ignoredAtAction(result[2]))
+                local(urchinErrorForChat(result[3], now), mc);
         }
         if (anyOutputEnabled() && now >= nextSend && !mc.isSingleplayer() && hasPartyOutput(now)) {
             // Probe on the client thread, immediately before splitting. Lunar's
@@ -663,47 +557,6 @@ public final class AdninFeatures implements Runnable {
         }
         for (String[] job : matchRequests) urchinCache.cancel(Long.parseLong(job[5]), job[3]);
         matchRequests.clear();
-    }
-
-    /** Successful verified identities alone may enter the party-output queue. */
-    private static void applyBotResult(String[] result, long now, Minecraft mc) {
-        if (result == null || result.length < 6 || !"bot".equals(result[1])
-                || !Integer.toString(botGeneration).equals(result[0])
-                || !isPlayerName(result[2])) return;
-        String id = lower(result[2]);
-        // Freeze any pre-respawn identity before this completion updates the
-        // reusable cache. The response itself is still retained for recovery.
-        boolean paused = ignoredAtAction(result[2]);
-        int end = result.length;
-        String provider = urlSnapshot;
-        if (end > 6 && result[end - 1] != null && result[end - 1].startsWith("\u0001")) {
-            provider = bounded(result[--end].substring(1), 2048).trim();
-        }
-        // Older owned fixtures omit the provider trailer; live worker results
-        // always carry it and are rejected when the setting changed.
-        if (!provider.isEmpty() && !provider.equals(urlSnapshot)) return;
-        String match = end > 6 && isPlayerName(result[6]) ? result[6] : "";
-        boolean verified = !match.isEmpty() && "".equals(result[3]) && end > 7
-            && isOnlineUuid(result[7]);
-        String status = verified ? "verified" : match.isEmpty() && result[3].isEmpty() ? "empty" : "failure";
-        long ttl = verified || "empty".equals(status) ? SUCCESS_MS : FAILURE_MS;
-        String profile = verified ? match + "|" + lower(result[7]) : "";
-        botCache.put(id, new BotCacheEntry(profile, provider, status, now + ttl));
-        if (verified) botProfiles.put(id, profile); else botProfiles.remove(id);
-        trimBotCache();
-        // The scheduler stamp and the atomic entry have the same TTL.
-        requested.put("bot:" + id, now - CACHE_MS + ttl);
-        trimMap(requested, MAX_CACHE);
-        // A worker result remains cached when the player briefly leaves the
-        // roster. It becomes visible only after that identity is observed
-        // again; a cached success can announce once in each later match.
-        if (!present.contains(id) || paused) return;
-        String message = formattedBotMessage(result[2], nametagNames.get(id), match,
-            nametagNames.get(lower(match)), verified, result[3]);
-        String outcome = verified ? "verified" : match.isEmpty() ? "none" : "unverified";
-        if (!announced.add("bot:" + id + ":" + match + ":" + outcome)) return;
-        local(message, mc);
-        if (verified) enqueueParty(OUTPUT_DENICK, message, now, result[2]);
     }
 
     private static void scanPlayers(Minecraft mc, long now) {
@@ -754,14 +607,7 @@ public final class AdninFeatures implements Runnable {
             String name = info.getGameProfile().getName();
             UUID uuid = info.getGameProfile().getId();
             if (!isRealTabProfile(name, uuid)) continue;
-            String botId = lower(name);
-            BotCacheEntry bot = botCache.get(botId);
-            String resolved = bot != null && now < bot.expires && "verified".equals(bot.status)
-                && bot.provider.equals(urlSnapshot) ? bot.profile : null;
-            if (bot != null && now >= bot.expires) { botCache.remove(botId, bot); botProfiles.remove(botId); }
-            String lookup = resolved != null ? resolved.substring(resolved.indexOf('|') + 1)
-                : (uuid.version() == 4 ? uuid.toString() : name);
-            roster.put(name, lookup);
+            roster.put(name, uuid.version() == 4 ? uuid.toString() : name);
         }
         Map<String, String> batch = urchinCache.beginMatch(currentMatch, roster, AdninReplayProfiles.now());
         for (Map.Entry<String, String> player : batch.entrySet()) {
@@ -871,23 +717,6 @@ public final class AdninFeatures implements Runnable {
         return true;
     }
 
-    private static boolean isOnlineUuid(String value) {
-        if (value == null || value.length() != 36) return false;
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (i == 8 || i == 13 || i == 18 || i == 23) {
-                if (c != '-') return false;
-                continue;
-            }
-            if (i == 14 && c != '4') return false;
-            if (i == 19 && !(c == '8' || c == '9' || c == 'a' || c == 'b'
-                    || c == 'A' || c == 'B')) return false;
-            if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f'
-                    || c >= 'A' && c <= 'F')) return false;
-        }
-        return true;
-    }
-
     /** Cached tag contents remain untouched; colors are added only for display. */
     public static String formattedUrchinMessage(String name, String formattedName, List<String> values) {
         String player = coloredPlayerName(name, formattedName);
@@ -904,27 +733,6 @@ public final class AdninFeatures implements Runnable {
         return message.toString();
     }
 
-    /** Gold feature label, roster-derived name colors, and red failure text. */
-    public static String formattedBotMessage(String nick, String formattedNick, String realName,
-            String formattedReal, boolean verified, String error) {
-        String player = coloredPlayerName(nick, formattedNick);
-        if (player.isEmpty()) return "";
-        StringBuilder message = new StringBuilder("\u00a76" + AdninLanguage.text("Bot Denicker") + "\u00a7r ")
-            .append(player).append("\u00a77 → \u00a7r");
-        if (!isPlayerName(realName)) {
-            message.append("\u00a7c").append(error == null || error.isEmpty()
-                ? AdninLanguage.text("No results") : AdninLanguage.text("Request failed. Will retry.")).append("\u00a7r");
-        } else {
-            // A resolved alias belongs to the nicked player. If it has no own
-            // visible nametag, inherit that player's color, never an API style.
-            String ownColor = coloredNameSpan(realName, formattedReal);
-            message.append(ownColor == null
-                ? player.substring(0, 2) + realName + "\u00a7r" : ownColor);
-            if (!verified) message.append(" \u00a7c").append(AdninLanguage.text("(account verification unavailable; will retry)")).append("\u00a7r");
-        }
-        return message.toString();
-    }
-
     /** Suppressed/missing-player notices do not consume another error's throttle. */
     private static String urchinErrorForChat(String error, long now) {
         if (error == null || error.isEmpty()) return "";
@@ -937,59 +745,6 @@ public final class AdninFeatures implements Runnable {
     private static void clearAnnouncements(String prefix) {
         for (Iterator<String> it = announced.iterator(); it.hasNext();) {
             if (it.next().startsWith(prefix)) it.remove();
-        }
-    }
-
-    /** Only queued native Tab-player candidates call this client-thread method. */
-    public static void lookupNick(String name, long now) {
-        if (!AdninGui4.botDenicker || !isPlayerName(name) || ignoredAtAction(name)) return;
-        if (AdninReplay.isReplay()) {
-            if (!AdninReplay.isNick(name)) return;
-            name = AdninReplay.recordedName(name);
-            if (name.isEmpty()) return;
-        }
-        if (!present.contains(lower(name)) || ignoredAtAction(name)) return;
-        if (urlSnapshot.isEmpty()) {
-            if (!warnedUrl) { local("\u00a76" + AdninLanguage.text("Bot Denicker") + "\u00a7r: \u00a7c" + AdninLanguage.text("Enter an API URL containing <> first.") + "\u00a7r", Minecraft.getMinecraft()); warnedUrl = true; }
-            return;
-        }
-        String cachedMessage = cachedBotMessage(name, now);
-        if (cachedMessage != null) {
-            if (!cachedMessage.isEmpty()) {
-                local(cachedMessage, Minecraft.getMinecraft());
-                enqueueParty(OUTPUT_DENICK, cachedMessage, now, name);
-            }
-            return;
-        }
-        schedule("bot", name, name, urlSnapshot, now);
-    }
-
-    /** Null is a cache miss; an empty message is a hit needing no presentation. */
-    private static String cachedBotMessage(String name, long now) {
-        if (ignoredAtAction(name)) return "";
-        String id = lower(name);
-        BotCacheEntry cached = botCache.get(id);
-        if (cached == null || now >= cached.expires || !cached.provider.equals(urlSnapshot)) return null;
-        if (!"verified".equals(cached.status) || !present.contains(id) || !outputContextAllowed()) return "";
-        String real = cached.profile.substring(0, cached.profile.indexOf('|'));
-        if (announced.add("bot:" + id + ":" + real + ":verified")) {
-            return formattedBotMessage(name, nametagNames.get(id), real,
-                nametagNames.get(lower(real)), true, "");
-        }
-        return "";
-    }
-
-    private static void schedule(String kind, String name, String player, String credential, long now) {
-        if (shouldIgnorePlayer(name)) return;
-        String id = kind + ":" + lower(name);
-        String key = lower(name);
-        BotCacheEntry cached = botCache.get(key);
-        if (cached != null && now < cached.expires && cached.provider.equals(credential)) return;
-        Long last = requested.get(id);
-        if (last != null && now - last < CACHE_MS) return;
-        if (!"bot".equals(kind)) return;
-        if (requests.offer(new String[]{Integer.toString(botGeneration), kind, name, player, credential, ""})) {
-            requested.put(id, now); trimMap(requested, MAX_CACHE);
         }
     }
 
@@ -1024,49 +779,6 @@ public final class AdninFeatures implements Runnable {
         if (text == null || text.isEmpty()) return;
         String message = text.startsWith("[Urchin]") ? "\u00a7d[Urchin]\u00a7r" + text.substring(8) : PREFIX + text;
         if (mc != null && mc.ingameGUI != null) mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(message));
-    }
-
-    /** Called after native Tab bot filtering. Never performs network or file IO. */
-    public static synchronized String getBotProfile(String name) {
-        if (stopped || !AdninGui4.botDenicker || !isPlayerName(name)) return "";
-        String recorded = name;
-        if (AdninReplay.isReplay()) {
-            if (!AdninReplay.isNick(name)) return "";
-            recorded = AdninReplay.recordedName(name);
-            if (recorded.isEmpty()) return "";
-        }
-        String id = lower(recorded);
-        long now = System.currentTimeMillis();
-        BotCacheEntry cached = botCache.get(id);
-        // Pause lookup/presentation during a gray respawn, but preserve the
-        // same provider's already resolved identity for native cached rendering.
-        if (shouldIgnorePlayer(name) || shouldIgnorePlayer(recorded)) {
-            String prior = ignoredPlayers.botResults.get(id);
-            return prior == null ? "" : prior;
-        }
-        if (cached != null && now < cached.expires && cached.provider.equals(urlSnapshot)) {
-            if ("verified".equals(cached.status) && outputContextAllowed()) {
-                String real = cached.profile.substring(0, cached.profile.indexOf('|'));
-                if (!announced.contains("bot:" + id + ":" + real + ":verified")) queueNickHint(name, id, now);
-            }
-            // Negative cache reads never create work. Positive cache hints
-            // only ask the client thread to announce; they perform no HTTP.
-            return cached.profile;
-        }
-        if (cached != null && now >= cached.expires) {
-            botCache.remove(id, cached); botProfiles.remove(id);
-        }
-        queueNickHint(name, id, now);
-        return "";
-    }
-
-    private static void queueNickHint(String name, String id, long now) {
-        Long last = candidateTimes.get(id);
-        if ((last == null || now - last >= 1000)
-                && nickHints.offer(new String[]{Integer.toString(botGeneration), name})) {
-            candidateTimes.put(id, now);
-            trimMap(candidateTimes, MAX_CACHE);
-        }
     }
 
     /** Only allowlisted generated-message native callsites invoke this. */
@@ -1125,13 +837,6 @@ public final class AdninFeatures implements Runnable {
         if (replayNow != outputReplayContext) {
             clearPartyQueue();
             AdninSkinDenicker.clearContext();
-            nickHints.clear();
-            if (replayNow) {
-                // Replay may start inside the same world after lobby lookups.
-                // Keep identity results, but permit one presentation in this Replay.
-                clearAnnouncements("bot:");
-                candidateTimes.clear();
-            }
         }
         outputReplayContext = replayNow;
         if (!outputContextAllowed() || !anyOutputEnabled()) clearPartyQueue();
@@ -1266,7 +971,7 @@ public final class AdninFeatures implements Runnable {
     private static String outputSubject(int category, String text) {
         if (category == OUTPUT_TAGS) return tagSubjectClean(text);
         if (category != OUTPUT_PLAYERS && category != OUTPUT_DENICK && category != OUTPUT_ANTICHEAT) return "";
-        for (String label : new String[]{"Bot Denicker ", "Skin Denicker ", "Number Denicker "})
+        for (String label : new String[]{"Skin Denicker ", "Number Denicker "})
             if (text.startsWith(label)) { text = text.substring(label.length()); break; }
         for (String prefix : new String[]{"Fetching stats for ", "Unable to fetch stats for: "})
             if (text.startsWith(prefix)) {
@@ -1489,15 +1194,6 @@ public final class AdninFeatures implements Runnable {
     private static String bounded(String value, int length) { return value == null ? "" : value.substring(0, Math.min(value.length(), length)); }
     private static String lower(String value) { return value.toLowerCase(Locale.ROOT); }
     private static String join(List<String> values, String separator) { StringBuilder b = new StringBuilder(); for (String v : values) { if (b.length() > 0) b.append(separator); b.append(v); } return b.toString(); }
-    private static void trimBotCache() {
-        while (botCache.size() > MAX_CACHE) {
-            Iterator<String> it = botCache.keySet().iterator();
-            if (!it.hasNext()) break;
-            String key = it.next();
-            botCache.remove(key);
-            botProfiles.remove(key);
-        }
-    }
     private static <T> void trimMap(Map<String, T> values, int max) {
         while (values.size() > max) {
             Iterator<String> it = values.keySet().iterator();

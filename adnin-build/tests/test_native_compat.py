@@ -22,6 +22,7 @@ import reembed
 import native_anticheat
 import replay_checks
 import replay_stats_checks
+import tab_stats_checks
 import replay_denick_checks
 import number_poll_checks
 import api_policy_checks
@@ -66,6 +67,10 @@ def fixture():
 
 
 class CompatPETests(unittest.TestCase):
+    def test_in_game_welcome_toast_is_marked_handled(self):
+        self.assertEqual(self.pe.get_data(0x1d40c, 5), bytes.fromhex('b801000000'))
+        self.assertEqual(self.pe.get_data(0x1d411, 16), pefile.PE(data=self.raw).get_data(0x1d411, 16))
+
     def test_shared_settings_retire_synchronous_writer_and_preserve_jni_abi(self):
         shared_config_checks.verify(self,self.before,self.final,self.report,'vanilla')
         shared_config_checks.execute(self,self.final,self.report,'vanilla',ARGS.nasm)
@@ -120,6 +125,10 @@ class CompatPETests(unittest.TestCase):
         replay_stats_checks.verify_pe(self, self.before, self.final, self.report, 'vanilla')
         replay_stats_checks.execute(self, self.final, self.report, 'vanilla', ARGS.nasm)
 
+    def test_tab_stats_public_roster_cache_and_match_refresh(self):
+        tab_stats_checks.verify_pe(self, self.before, self.final, self.report, 'vanilla')
+        tab_stats_checks.execute(self, self.final, self.report, 'vanilla', ARGS.nasm)
+
     def test_replay_denicker_gate_cached_identity_and_actor_uuid_guard(self):
         replay_denick_checks.verify_pe(self, self.before, self.final, self.report, 'vanilla')
         replay_denick_checks.execute(self, self.final, self.report, 'vanilla', ARGS.nasm)
@@ -153,10 +162,12 @@ class CompatPETests(unittest.TestCase):
         self.assertEqual(report, self.report)
 
     def test_registration_unload_guard_and_all_feature_hooks(self):
-        self.assertEqual(len(self.report['hooks']), 30 + len(bridge.native_player_policy.PROFILES['vanilla'])
+        self.assertEqual(len(self.report['hooks']), 34 + len(bridge.native_player_policy.PROFILES['vanilla'])
                          + len(bridge.native_player_policy.PRODUCERS['vanilla']))
         self.assertEqual({h['callback'] for h in self.report['hooks']},
-                         {'configSave', 'plain', 'plainDenick', 'jsonDenick', 'plainTags', 'jsonTags', 'plainLocal', 'gameActive', 'prelayout', 'render', 'seraphPrefix', 'denicker', 'matchStart', 'columnCatalog', 'replayStats', 'replayUuidCopy', 'numberGetLock', 'numberRegisterLock', 'numberPopLock', 'apiPingProxy', 'hypixelHttp', 'apiRefreshFailures', 'registerClientTick', 'stopClientPumpBeforeUnload'} | set(bridge.native_player_policy.FUNCTIONS))
+                         {'configSave', 'plain', 'plainDenick', 'jsonDenick', 'plainTags', 'jsonTags', 'plainLocal', 'gameActive', 'prelayout', 'render', 'seraphPrefix', 'denicker', 'matchStart', 'columnCatalog', 'replayStats', 'replayUuidCopy', 'numberGetLock', 'numberRegisterLock', 'numberPopLock', 'apiPingProxy', 'hypixelHttp', 'apiRefreshFailures', 'registerClientTick', 'stopClientPumpBeforeUnload'}
+                         | set(bridge.native_player_policy.FUNCTIONS)
+                         | {'tabStatsRead', 'tabStatsAge', 'tabStatsTagAge', 'tabStatsPingAge'})
         for item in self.report['hooks']:
             expected = bridge.call_bytes(item['callRva'], item['bridgeTargetRva'])
             self.assertEqual(self.pe.get_data(item['callRva'], 5), expected)
@@ -165,6 +176,7 @@ class CompatPETests(unittest.TestCase):
         guard = self.report['unloadGuard']
         self.assertFalse(guard['systemKeyPolling'])
         self.assertTrue(guard['requiresClientAuthorizedRequest'] and guard['requestSurvivesKeyRelease'])
+        self.assertTrue(guard['nativeMappedUntilProcessExit'])
         self.assertEqual(guard['originalPollIntervalMs'], 20)
         before = pefile.PE(data=self.before)
         for rva, size in ((0x15200, 5), (0x1520b, 5), (0x1522d, 0x0d), (0x1523f, 0x23)):
@@ -383,10 +395,10 @@ class CompatExecutionTests(unittest.TestCase):
         self.assertEqual(ctypes.c_uint32.from_address(self.state + 8).value, 0)
         self.assertEqual(ctypes.c_uint64.from_address(self.state + 24).value, 0)
 
-    def test_client_authorized_stop_ack_allows_original_cleanup(self):
+    def test_client_authorized_stop_ack_detaches_without_entering_original_cleanup(self):
         self.register(self.env_ptr, 0x1234, ctypes.addressof(self.entries), 2)
         self.key_state = -32768
-        self.assertEqual(self.unload_key(0x23, self.env_ptr), 1)
+        self.assertEqual(self.unload_key(0x23, self.env_ptr), 0)
         self.assertFalse(any(e[0] == 'system-key' for e in self.lifecycle_events))
         self.assertEqual(self.lifecycle_events[-2:], [('stop', self.env_ptr, self.global_class, self.stop_method, None),
                                                      ('delete-global', self.env_ptr, self.global_class)])
@@ -403,7 +415,7 @@ class CompatExecutionTests(unittest.TestCase):
         self.assertEqual(ctypes.c_uint64.from_address(self.state+24).value,self.global_class)
         self.assertFalse(any(e[0]=='delete-global' for e in self.lifecycle_events))
         active.value=0
-        self.assertEqual(self.unload_key(0x23,self.env_ptr),1)
+        self.assertEqual(self.unload_key(0x23,self.env_ptr),0)
         self.assertEqual(ctypes.c_uint32.from_address(self.state+8).value,0)
 
     def test_system_key_cannot_bypass_missing_pump_or_client_authorization(self):
@@ -436,7 +448,7 @@ class CompatExecutionTests(unittest.TestCase):
             self.assertEqual(ctypes.c_uint64.from_address(self.state + 32).value, self.stop_method)
             self.key_state = 0
         self.stop_ack = 1
-        self.assertEqual(self.unload_key(0x23, self.env_ptr), 1)
+        self.assertEqual(self.unload_key(0x23, self.env_ptr), 0)
         self.assertEqual(self.lifecycle_events[-1], ('delete-global', self.env_ptr, self.global_class))
         self.assertEqual(ctypes.c_uint32.from_address(self.state + 8).value, 0)
         self.assertEqual(ctypes.c_uint32.from_address(self.state + 12).value, 1)
@@ -501,7 +513,8 @@ class CompatExecutionTests(unittest.TestCase):
                            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
                            ctypes.c_void_p, ctypes.c_void_p]
         unwind.restype = ctypes.c_void_p
-        frames = {'register': (0x70, [7, 6, 3]), 'unloadKey': (0x30, [3])}
+        frames = {'register': (0x70, [7, 6, 3]), 'unloadKey': (0x30, [3]),
+                  'tabStatsRead': (0x38, []), 'tabStatsQueue': (0x30, [3])}
         registers = {3: 0x90, 6: 0xa8, 7: 0xb0}
         expected_ip = 0x00007ffefedc1234
         for entry in self.report['bridgeRuntimeFunctions']:

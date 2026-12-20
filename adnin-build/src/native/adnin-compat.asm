@@ -138,15 +138,14 @@ compat_client_tick_end:
 ; Its attached-thread JNIEnv remains in [caller_rsp+0x30]. Java accepts a fresh
 ; End gesture only in focused gameplay, then acknowledges drained lifecycle work.
 ; No system key state is read here; pending requests survive physical key release.
-; Missing requests/pump, busy work and errors return zero without waiting for
-; Netty, keeping the original polling loop before any cleanup/unload.
+; The legacy caller always receives zero. Its native unmapping path is unsafe
+; while the JVM still holds compiled JNI callback targets.
 compat_unload_key:
     push rbx
 .p1:
     sub rsp, 0x30
 .prolog:
     mov rbx, [rsp+0x70]             ; entry_rsp+0x38 == caller_rsp+0x30
-    mov dword [rsp+0x20], 0
     cmp dword [rel $$-CODE_RVA+ADNIN_STATE_RVA+8], 1
     jne .done                     ; an absent pump cannot authorize an unload
     test rbx, rbx
@@ -185,14 +184,12 @@ compat_unload_key:
     mov qword [rel $$-CODE_RVA+ADNIN_STATE_RVA+32], 0
     mov dword [rel $$-CODE_RVA+ADNIN_STATE_RVA+8], 0
     mov dword [rel $$-CODE_RVA+ADNIN_STATE_RVA+12], 1
-    mov dword [rsp+0x20], 1        ; synthesize the original caller's nonzero AX
 .done:
-    mov eax, [rsp+0x20]
+    xor eax, eax
     add rsp, 0x30
     pop rbx
     ret
 .blocked:
-    mov dword [rsp+0x20], 0
     jmp .done
 compat_unload_key_end:
 

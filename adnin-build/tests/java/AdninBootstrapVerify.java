@@ -46,9 +46,8 @@ public final class AdninBootstrapVerify {
                 bootstrap.invoke(null);
                 bootstrap.invoke(null);
                 Class<?> api = Class.forName("AdninApi", false, loader);
-                Method buildUrl = api.getMethod("buildBotUrl", String.class, String.class);
-                Object result = buildUrl.invoke(null, "http://example.test/api/users?q=<>&page=0", "abc");
-                if (!"http://example.test/api/users?q=abc&page=0".equals(result)) throw new AssertionError("Defined API helper is not callable");
+                Object result = api.getMethod("buildUrchinUrl", String.class).invoke(null, "abc");
+                if (!"https://api.urchin.gg/v3/player/tags?player=abc".equals(result)) throw new AssertionError("Defined API helper is not callable");
                 System.out.println("Bootstrap verified on Java " + System.getProperty("java.version") + ": " + (args.length - 1) + " helpers defined in owner loader, no helper files, duplicate calls passed");
             } finally { loader.close(); }
         } finally {

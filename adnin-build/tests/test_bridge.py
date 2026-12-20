@@ -24,6 +24,7 @@ import reembed
 import native_anticheat
 import replay_checks
 import replay_stats_checks
+import tab_stats_checks
 import replay_denick_checks
 import number_poll_checks
 import api_policy_checks
@@ -62,6 +63,10 @@ def fixture():
 
 
 class BridgePETests(unittest.TestCase):
+    def test_in_game_welcome_toast_is_marked_handled(self):
+        self.assertEqual(self.after.get_data(0x1d05c, 5), bytes.fromhex('b801000000'))
+        self.assertEqual(self.after.get_data(0x1d061, 16), self.before.get_data(0x1d061, 16))
+
     def test_shared_settings_retire_synchronous_writer_and_preserve_jni_abi(self):
         shared_config_checks.verify(self,self.input,self.output,self.report,'lunar')
         shared_config_checks.execute(self,self.output,self.report,'lunar',ARGS.nasm)
@@ -124,6 +129,10 @@ class BridgePETests(unittest.TestCase):
         replay_stats_checks.verify_pe(self, self.input, self.output, self.report, 'lunar')
         replay_stats_checks.execute(self, self.output, self.report, 'lunar', ARGS.nasm)
 
+    def test_tab_stats_public_roster_cache_and_match_refresh(self):
+        tab_stats_checks.verify_pe(self, self.input, self.output, self.report, 'lunar')
+        tab_stats_checks.execute(self, self.output, self.report, 'lunar', ARGS.nasm)
+
     def test_replay_denicker_gate_cached_identity_and_actor_uuid_guard(self):
         replay_denick_checks.verify_pe(self, self.input, self.output, self.report, 'lunar')
         replay_denick_checks.execute(self, self.output, self.report, 'lunar', ARGS.nasm)
@@ -154,6 +163,7 @@ class BridgePETests(unittest.TestCase):
                          ('AdninGui4', 'nativeStopGameModules', '()I', 1))
         self.assertFalse(item['systemKeyPolling'])
         self.assertTrue(item['requiresClientAuthorizedRequest'] and item['requestSurvivesKeyRelease'])
+        self.assertTrue(item['nativeMappedUntilProcessExit'])
         self.assertEqual(item['originalPollIntervalMs'], 20)
         for rva, size in ((0x150d5, 5), (0x150e0, 5), (0x1510e, 0x11), (0x15120, 0x112), (0x14d2e, 5)):
             self.assertEqual(self.after.get_data(rva, size), self.before.get_data(rva, size))
@@ -167,7 +177,7 @@ class BridgePETests(unittest.TestCase):
             bridge.rebuild(bytes(modified), ARGS.nasm)
 
     def test_all_verified_call_sites(self):
-        self.assertEqual(len(self.report['hooks']), 30 + len(bridge.native_player_policy.PROFILES['lunar'])
+        self.assertEqual(len(self.report['hooks']), 34 + len(bridge.native_player_policy.PROFILES['lunar'])
                          + len(bridge.native_player_policy.PRODUCERS['lunar']))
         for item in self.report['hooks']:
             site = item['callRva']
@@ -246,6 +256,10 @@ class BridgePETests(unittest.TestCase):
         self.assertEqual(hooks[0]['originalTargetRva'], 0x5e850)
         for rva, size in ((0x6eed0, 16), (0x8e25d, 43)):
             self.assertEqual(self.before.get_data(rva, size), self.after.get_data(rva, size))
+        site = bridge.LUNAR_ROW_CELL_LOOKUP
+        target = self.report['section']['rva'] + self.report['metadata']['starsNewLookup']
+        self.assertEqual(self.before.get_data(site, 5), bridge.call_bytes(site, 0x45d0))
+        self.assertEqual(self.after.get_data(site, 5), bridge.call_bytes(site, target))
 
     def test_all_other_original_bytes_are_untouched(self):
         allowed = bytearray(len(self.input))
@@ -297,6 +311,7 @@ class BridgePETests(unittest.TestCase):
                     'denicker': (0x370, [15, 14, 13, 12, 7, 6, 3]),
                     'metrics': (0x30, [7, 6, 3]), 'match': (0x20, [7, 6, 3]),
                     'column': (0x20, [3]), 'header': (0x40, [13, 12, 7, 6, 3]), 'lunarStop': (0x30, [3]),
+                    'tabDraw': (0x30, [3]), 'tabGlass': (0x78, []), 'tabCallJava': (0x40, [7, 6, 3]),
                     'lunarSchedule': (0x30,[3]), 'gameActive': (0x30,[7,6,3]), 'partyMode': (0x50,[7,6,3]),
                     'inputResolve':(0x20,[7,6,3]),'inputMaintain':(0x30,[7,6,3]),
                     'inputDetach':(0x50,[3]),'inputProc':(0x40,[12,5,7,6,3]),
@@ -304,7 +319,8 @@ class BridgePETests(unittest.TestCase):
                     'replayStats': (0x2d0, [15, 14, 13, 12, 7, 6, 3]),
                     'replayStatsQueue': (0x30, [3]), 'replayStatsCleanup': (0x28, []),
                     'replayStatsFrameCleanup': (0x20, [3]), 'replayNickName': (0x30, [7, 6, 3]),
-                    'numberLock': (0x28,[6,3]), 'hypixelHttp':(0x348,[15,14,13,12,7,6,5,3])}
+                    'numberLock': (0x28,[6,3]), 'hypixelHttp':(0x348,[15,14,13,12,7,6,5,3]),
+                    'tabStatsRead': (0x38, []), 'tabStatsQueue': (0x30, [3])}
         for item in self.report['bridgeRuntimeFunctions']:
             data = self.after.get_data(item['unwind'], 24)
             if item['name']=='chatPollTail':
@@ -315,11 +331,11 @@ class BridgePETests(unittest.TestCase):
             if item['name'] in ('replayRdi', 'replayRbx', 'replayFrame', 'replayDenickGate'):
                 self.assertEqual(data[:12], bytes.fromhex('011004f5100308011e000150'))
                 continue
-            if item['name'] in ('replayUuidCopy','apiKeyReady','apiUuidReady','apiPingProxy','apiDecodeComponent','apiRefreshFailures','processEntry') + bridge.native_player_policy.FUNCTIONS:
+            if item['name'] in ('replayUuidCopy','apiKeyReady','apiUuidReady','apiPingProxy','apiDecodeComponent','apiRefreshFailures','processEntry','starsNewLookup') + bridge.native_player_policy.FUNCTIONS + bridge.native_tab_stats.FUNCTIONS[2:]:
                 self.assertEqual(data[:4], bytes((1, 0, 0, 0)))
                 continue
             stack, registers = expected[item['name']]
-            self.assertEqual(data[0], 0x11 if item['name'] in ('replayStats', 'replayStatsQueue') else 1)
+            self.assertEqual(data[0], 0x11 if item['name'] in ('replayStats', 'replayStatsQueue', 'tabStatsQueue') else 1)
             large = stack > 128
             self.assertEqual(data[2], 1 + int(large) + len(registers))
             if large:
@@ -552,8 +568,8 @@ class BridgeExecutionTests(unittest.TestCase):
 
     def test_lunar_unload_barrier_acknowledgement_and_jni_failures(self):
         run = ctypes.WINFUNCTYPE(ctypes.c_short, ctypes.c_void_p, ctypes.c_int)(self.base + 0x1200)
-        cases = [(0, 1, None, False, True, True, 1), (1, 1, None, False, True, True, 1),
-                 (-32768, 1, None, False, True, True, 1), (-32767, 1, None, False, True, True, 1),
+        cases = [(0, 1, None, False, True, True, 0), (1, 1, None, False, True, True, 0),
+                 (-32768, 1, None, False, True, True, 0), (-32767, 1, None, False, True, True, 0),
                  (1, 0, None, False, True, True, 0), (1, 2, None, False, True, True, 0),
                  (1, -1, None, False, True, True, 0), (1, 1, 'method-null', False, True, True, 0),
                  (1, 1, 'method-exception', False, True, True, 0),
@@ -562,12 +578,15 @@ class BridgeExecutionTests(unittest.TestCase):
                  (1, 1, None, False, True, False, 0)]
         for key, ack, failure, pending, gui, env, expected in cases:
             with self.subTest(key=key, ack=ack, failure=failure, pending=pending, gui=gui, env=env):
+                ctypes.memset(self.base + self.report['nativeInputHooks']['stateRva'], 0, 128)
                 self.key_state, self.stop_ack, self.failure, self.pending = key, ack, failure, pending
                 ctypes.c_uint64.from_address(self.base + 0x1a63a8).value = 0x12340000 if gui else 0
                 self.events.clear()
                 self.assertEqual(run(self.env_ptr if env else None, 0x23), expected)
                 self.assertEqual(self.pending, pending)
                 self.assertFalse(any(e[0] == 'key' for e in self.events))
+                inactive = ctypes.c_uint32.from_address(self.base + self.report['nativeInputHooks']['stopFlagRva']).value
+                self.assertEqual(inactive, int(ack == 1 and failure is None and not pending and gui and env))
                 if not gui or not env: self.assertFalse(self.events)
                 for event in self.events:
                     if event[0] == 'method':
@@ -578,21 +597,24 @@ class BridgeExecutionTests(unittest.TestCase):
 
     def test_lunar_unload_retries_client_request_after_system_key_release(self):
         run = ctypes.WINFUNCTYPE(ctypes.c_short, ctypes.c_void_p, ctypes.c_int)(self.base + 0x1200)
-        for key, acknowledgement, expected in ((-32768, 0, 0), (0, 0, 0), (0, 1, 1)):
+        for key, acknowledgement in ((-32768, 0), (0, 0), (0, 1)):
             self.key_state, self.stop_ack = key, acknowledgement
             self.events.clear()
-            self.assertEqual(run(self.env_ptr, 0x23), expected)
+            self.assertEqual(run(self.env_ptr, 0x23), 0)
             self.assertEqual(len([e for e in self.events if e[0] == 'stop']), 1)
             self.assertFalse(any(e[0] == 'key' for e in self.events))
 
-    def test_lunar_java_ack_cannot_release_an_active_input_callback(self):
+    def test_lunar_java_ack_defers_detach_and_never_authorizes_unmap(self):
         run=ctypes.WINFUNCTYPE(ctypes.c_short,ctypes.c_void_p,ctypes.c_int)(self.base+0x1200)
         active=ctypes.c_uint32.from_address(self.base+self.report['nativeInputHooks']['activeCounterRva'])
         self.stop_ack=1
         active.value=1
         self.assertEqual(run(self.env_ptr,0x23),0)
         active.value=0
-        self.assertEqual(run(self.env_ptr,0x23),1)
+        self.assertEqual(run(self.env_ptr,0x23),0)
+        self.events.clear()
+        self.assertEqual(run(self.env_ptr,0x23),0)
+        self.assertEqual(self.events, []) # detached, so no repeat JNI polling
 
     def bind(self, offset, result, args, callback):
         native = ctypes.WINFUNCTYPE(result, *args)(callback)
@@ -896,12 +918,13 @@ class BridgeExecutionTests(unittest.TestCase):
         vector = (ctypes.c_uint64 * 3)()
         address = ctypes.addressof(vector)
         self.assertEqual(self.function('columnCatalog', 1)(address), address)
-        self.assertEqual((vector[1] - vector[0]) // 0x58, 31)
+        self.assertEqual((vector[1] - vector[0]) // 0x58, 32)
         self.assertEqual(vector[1], vector[2])
-        result = ctypes.string_at(vector[0], 31 * 0x58)
+        result = ctypes.string_at(vector[0], 32 * 0x58)
         self.assertEqual(result[:29 * 0x58], self.catalog_original)
-        self.assertEqual([e[0] for e in self.events], ['original-catalog', 'append-column', 'append-column'])
-        for index, name, title, width in ((29, 'fklv', 'FK/LV', 48), (30, 'urchin', 'Urchin', 80)):
+        self.assertEqual([e[0] for e in self.events], ['original-catalog'] + ['append-column'] * 3)
+        for index, name, title, width in ((29, 'fklv', 'FK/LV', 48), (30, 'urchin', 'Urchin', 80),
+                                          (31, 'stars_new', 'Stars New', 56)):
             descriptor = result[index * 0x58:(index + 1) * 0x58]
             self.assertEqual(descriptor[:16].split(b'\0')[0].decode('ascii'), name)
             self.assertEqual(descriptor[32:48].split(b'\0')[0].decode('ascii'), title)
@@ -913,6 +936,33 @@ class BridgeExecutionTests(unittest.TestCase):
             self.assertEqual(descriptor, source_before)
             self.assertFalse(vector[0] <= source_address < vector[2])
         self.assertFalse(self.callbacks())
+
+    def test_lunar_stars_new_reads_cached_bedwars_stars(self):
+        address = 0x55a0
+        self.maps[address] = {'stars': 0x1400, 'fkdr': 0x1500}
+        slot = (ctypes.c_uint64 * 2)()
+        section = self.report['section']
+        target = self.base + section['rva'] + self.report['metadata']['starsNewLookup']
+        P = ctypes.c_void_p
+        lookup = ctypes.WINFUNCTYPE(P, P, P, P, ctypes.c_uint64)(target)
+
+        def check(key, result, native_key, native_hash, heap=False):
+            stored = ctypes.create_string_buffer(key)
+            payload = struct.pack('<Q8xQQ', ctypes.addressof(stored), len(key), 31) if heap else (
+                struct.pack('<16sQQ', key, len(key), 15))
+            cursor = ctypes.create_string_buffer(payload)
+            self.events.clear()
+            self.assertEqual(lookup(address, slot, cursor, 0x123), ctypes.addressof(slot))
+            self.assertEqual(slot[1], result)
+            self.assertEqual(bytes(cursor)[:-1], payload)
+            self.assertEqual(self.events, [('lookup', address, native_key, native_hash)])
+
+        for heap in (False, True):
+            check(b'stars_new', 0x1400, 'stars', 0xee5d94ad45ad2006, heap)
+            check(b'fkdr', 0x1500, 'fkdr', 0x123, heap)
+            check(b'stars_neX', 0, 'stars_neX', 0x123, heap)
+        self.maps[address].pop('stars')
+        check(b'stars_new', 0, 'stars', 0xee5d94ad45ad2006)
 
     def test_tab_header_rows_coordinates_and_fifth_argument(self):
         context, model, layout = self.make_layout()
@@ -1153,7 +1203,9 @@ class BridgeExecutionTests(unittest.TestCase):
                   'denicker': (0x370, [15, 14, 13, 12, 7, 6, 3]),
                   'metrics': (0x30, [7, 6, 3]), 'match': (0x20, [7, 6, 3]),
                   'column': (0x20, [3]), 'replayRdi': (0xf0, [5]), 'replayRbx': (0xf0, [5]),
-                  'replayFrame': (0xf0, [5]), 'lunarStop': (0x30, [3])}
+                  'replayFrame': (0xf0, [5]), 'lunarStop': (0x30, [3]),
+                  'tabDraw': (0x30, [3]), 'tabGlass': (0x78, []), 'tabCallJava': (0x40, [7, 6, 3]),
+                  'tabStatsRead': (0x38, []), 'tabStatsQueue': (0x30, [3])}
         register_offsets = {3: 0x90, 5: 0xa0, 6: 0xa8, 7: 0xb0, 12: 0xd8, 13: 0xe0, 14: 0xe8, 15: 0xf0}
         expected_ip = 0x00007ffefedc1234
         for entry in self.report['bridgeRuntimeFunctions']:

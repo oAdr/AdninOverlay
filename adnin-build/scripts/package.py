@@ -71,8 +71,6 @@ PROPERTY_CREDENTIAL = re.compile(rb'(?im)^\s*' + SENSITIVE_FIELD + rb'\s*=\s*([^
 PROPERTY_LITERAL = re.compile(rb'''(?i)(?:setProperty|getProperty)\(\s*["']''' + SENSITIVE_FIELD + rb'''["']\s*,\s*["']([^"'\r\n\x00]*)["']''')
 FIXTURE_SECRETS = {b'unit-test-not-secret', b'test-key', b'test-secret',
                    b'test-api-key', b'fixture-key', b'synthetic-key'}
-
-
 class PackageError(ValueError):
     """Messages contain a file and rule only, never a matched private value."""
 
@@ -97,7 +95,7 @@ def is_private_name(name):
                or Path(part).suffix.lower() in PRIVATE_SUFFIXES for part in path.parts)
 
 
-def checked_file(path, allowed_root):
+def checked_file(path, allowed_root, max_bytes=MAX_ENTRY_BYTES):
     path, allowed_root = Path(path), Path(allowed_root).resolve()
     require(path.is_file(), 'Required release input is missing: ' + path.name)
     require(path.resolve().is_relative_to(allowed_root),
@@ -106,8 +104,17 @@ def checked_file(path, allowed_root):
     while current != allowed_root and current != current.parent:
         require(not current.is_symlink(), 'Linked release input is forbidden: ' + path.name)
         current = current.parent
-    require(path.stat().st_size <= MAX_ENTRY_BYTES, 'Release input exceeds size limit: ' + path.name)
+    require(path.stat().st_size <= max_bytes, 'Release input exceeds size limit: ' + path.name)
     return path
+
+
+def entry_limit(name):
+    return MAX_ENTRY_BYTES
+
+
+def reviewed_entry_size(name, data):
+    require(len(data) <= MAX_ENTRY_BYTES, 'Release input exceeds size limit: ' + name)
+    return len(data)
 
 
 def is_test_member(name):
@@ -127,14 +134,16 @@ def fail_content(name, rule):
     raise PackageError('Privacy check failed in ' + name + ': ' + rule)
 
 
-def scan_bytes(name, data, secrets=()):
+def scan_bytes(name, data, secrets=(), *, secret_data=None):
     """Reject common private literals without printing a matched value."""
+    if secret_data is None:
+        secret_data = data
     for secret in secrets:
         variants = (secret.encode('utf8'), secret.encode('utf-16-le'),
                     secret.encode('utf-16-be'),
                     json.dumps(secret, ensure_ascii=True)[1:-1].encode('ascii'),
                     urllib.parse.quote(secret, safe='').encode('ascii'))
-        if any(value and value in data for value in variants):
+        if any(value and value in secret_data for value in variants):
             fail_content(name, 'supplied private value')
     views = [data]
     if b'\0' in data:
@@ -219,7 +228,7 @@ def source_entries(root=None):
         path = root / 'evidence' / name
         if path.exists():
             entries.append((checked_file(path, root), 'adnin-build/evidence/' + name, root))
-    # Only these two reviewed branding assets are release inputs. Keep arbitrary
+    # Only the reviewed branding assets are release inputs. Keep arbitrary
     # PNG/ICO files, screenshots, and other assets outside the source archive.
     for name in SOURCE_ASSETS:
         path = root / name
@@ -233,7 +242,7 @@ def source_entries(root=None):
 def validate_defaults(root=None):
     root = Path(ROOT if root is None else root).resolve()
     source = checked_file(Path(root) / 'src/java/AdninGui4.java', root).read_text(encoding='utf8')
-    for field in ('api_hypixel', 'api_seraph', 'api_aurora', 'api_urchin', 'botDenickerUrl'):
+    for field in ('api_hypixel', 'api_seraph', 'api_aurora', 'api_urchin'):
         pattern = r'public\s+static\s+String\s+' + field + r'\s*=\s*""\s*;'
         require(len(re.findall(pattern, source)) == 1,
                 'Production key/URL default must be blank: ' + field)
@@ -246,11 +255,12 @@ def write_archive(destination, entries, secrets=()):
             archive_name(name)
             require(name.casefold() not in names, 'Duplicate archive member: ' + name)
             names.add(name.casefold())
-            data = checked_file(path, approved_root).read_bytes()
-            total += len(data)
+            data = checked_file(path, approved_root, entry_limit(name)).read_bytes()
+            size = reviewed_entry_size(name, data)
+            total += size
             require(total <= MAX_ARCHIVE_BYTES, 'Archive exceeds size limit')
             scan_content(name, data, secrets)
-            archive.writestr(name, data)
+            archive.writestr(name, data, compress_type=zipfile.ZIP_STORED if size < len(data) else None)
 
 
 def verify(path, secrets=()):
@@ -262,12 +272,14 @@ def verify(path, secrets=()):
             require(item.filename.casefold() not in names, 'Duplicate archive member: ' + item.filename)
             names.add(item.filename.casefold())
             require(not stat.S_ISLNK(item.external_attr >> 16), 'Archive contains a symbolic link')
-            total += item.file_size
-            require(item.file_size <= MAX_ENTRY_BYTES and total <= MAX_ARCHIVE_BYTES,
-                    'Archive exceeds size limit')
-            scan_content(item.filename, archive.read(item), secrets)
-    return {'file': path.name, 'bytes': path.stat().st_size,
-            'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+            require(item.file_size <= entry_limit(item.filename), 'Archive exceeds size limit')
+            data = archive.read(item)
+            total += reviewed_entry_size(item.filename, data)
+            require(total <= MAX_ARCHIVE_BYTES, 'Archive exceeds size limit')
+            scan_content(item.filename, data, secrets)
+    with path.open('rb') as stream:
+        return {'file': path.name, 'bytes': path.stat().st_size,
+                'sha256': hashlib.file_digest(stream, 'sha256').hexdigest()}
 
 
 def read_private_values(stream):
@@ -285,7 +297,7 @@ def read_private_values(stream):
 
 def production_source_hashes(root):
     root = Path(root)
-    extensions = {'.java', '.cpp', '.h', '.hpp', '.asm', '.inc', '.py', '.ps1', '.json'}
+    extensions = {'.java', '.cpp', '.h', '.hpp', '.asm', '.inc', '.py', '.ps1', '.json', '.ts', '.tsx', '.css'}
     result = {}
     for directory in ('src', 'scripts', 'resources'):
         for path in sorted((root / directory).rglob('*')):
@@ -427,7 +439,7 @@ def validate_embedded_java(data, embedding, java_report, classes, secrets=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, default=ROOT / 'build')
-    parser.add_argument('--version', default='v10')
+    parser.add_argument('--version', default='v26')
     parser.add_argument('--secrets-stdin', action='store_true',
                         help='Read optional private comparison values from stdin only; never log or save them')
     args = parser.parse_args()
@@ -443,10 +455,12 @@ def main():
             and {item.get('file') for item in report['artifacts']} == set(ARTIFACTS),
             'Build report must contain exactly the approved three DLLs and injector')
     for artifact in report['artifacts']:
-        data = checked_file(build / 'bin' / artifact['file'], build).read_bytes()
-        require(hashlib.sha256(data).hexdigest() == artifact.get('sha256'),
+        name = artifact['file']
+        data = checked_file(build / 'bin' / name, build, entry_limit(name)).read_bytes()
+        require(len(data) == artifact.get('bytes') and hashlib.sha256(data).hexdigest() == artifact.get('sha256'),
                 'Build artifact hash mismatch: ' + artifact['file'])
-        scan_content(artifact['file'], data, secrets)
+        scan_content(name, data, secrets)
+        del data
     java_path = checked_file(build / 'java-runtime/java-build-report.json', build)
     java_report = json.loads(java_path.read_text(encoding='utf8'))
     source_names = {path.name for path in (ROOT / 'src/java').glob('*.java')}

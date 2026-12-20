@@ -1,6 +1,6 @@
 ; Preserve the native input handler and its subclass predecessor as one binding.
 ; Ordinary messages add only an active counter and direct forwarding. Expensive
-; ownership checks run on installation, destruction and explicit End unload.
+; ownership checks run on installation, destruction and explicit deactivation.
 ; The private detach message executes on the actual window thread; the native
 ; worker requests a 50 ms timeout. Foreign outer subclasses retain our mapped DLL.
 %ifndef ADNIN_STATE_RVA
@@ -22,6 +22,7 @@
 %define INPUT_READY (INPUT_STATE+76)
 %define INPUT_DRAIN_HWND (INPUT_STATE+80)
 %define INPUT_EVER_BOUND (INPUT_STATE+88)
+%define INPUT_SOFT_STOP (INPUT_STATE+92)
 %ifdef ADNIN_COMPAT_PROFILE
 %define INPUT_HWND 0x17e9f8
 %define INPUT_ORIGINAL 0x17e450
@@ -33,6 +34,7 @@
 %define INPUT_TID_IAT 0x132230
 %define INPUT_GET_LONG_IAT 0x132660
 %define INPUT_SET_LONG_IAT 0x132668
+%define INPUT_CALL_WINDOW_PROC_IAT 0x132630
 %else
 %define INPUT_HWND 0x1a6968
 %define INPUT_ORIGINAL 0x1a63d0
@@ -44,6 +46,7 @@
 %define INPUT_TID_IAT 0x12f220
 %define INPUT_GET_LONG_IAT 0x12f658
 %define INPUT_SET_LONG_IAT 0x12f660
+%define INPUT_CALL_WINDOW_PROC_IAT 0x12f680
 %endif
 
 align 8,db 0
@@ -129,6 +132,8 @@ input_maintain:
 .p3:
     sub rsp,0x30
 .prolog:
+    cmp dword [rel $$-CODE_RVA+INPUT_SOFT_STOP],0
+    jne .done
     cmp dword [rel $$-CODE_RVA+INPUT_PHASE],2
     jae .done                      ; detachment is permanent; no reacquisition
     call [rel $$-CODE_RVA+INPUT_TICK_IAT]
@@ -234,13 +239,14 @@ input_maintain:
     ret
 input_maintain_end:
 
-; Called only after Java acknowledges an explicitly accepted End request.
-; A failed/blocked detach retains JNI references and never authorizes cleanup.
+; Stop handling game input even if an outer window subclass prevents removal.
+; The no-op wrapper can still be called until the game window is destroyed.
 input_detach:
     push rbx
 .p1:
     sub rsp,0x50
 .prolog:
+    mov dword [rel $$-CODE_RVA+INPUT_SOFT_STOP],1
     cmp dword [rel $$-CODE_RVA+INPUT_ACTIVE],0
     jne .blocked
     cmp dword [rel $$-CODE_RVA+INPUT_PHASE],3
@@ -366,11 +372,22 @@ input_proc:
     cmp edx,[rel $$-CODE_RVA+INPUT_MESSAGE]
     je .maybe_detach
 .forward:
+    cmp dword [rel $$-CODE_RVA+INPUT_SOFT_STOP],0
+    jne .forward_original
     mov rcx,rbx
     mov edx,esi
     mov r8,rdi
     mov r9,rbp
     call IMAGE_BASE+INPUT_NATIVE_PROC
+    jmp .forwarded
+.forward_original:
+    mov rcx,[rel $$-CODE_RVA+INPUT_ORIGINAL]
+    mov rdx,rbx
+    mov r8d,esi
+    mov r9,rdi
+    mov [rsp+0x20],rbp
+    call [rel $$-CODE_RVA+INPUT_CALL_WINDOW_PROC_IAT]
+.forwarded:
     mov r12,rax
     cmp esi,0x82                    ; WM_NCDESTROY: no check on ordinary input
     jne .return

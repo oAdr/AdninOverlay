@@ -14,13 +14,33 @@ public final class AdninLanguage {
     private static final Map<String,String[]> TEXT;
     static {
         Map<String,String[]> m = new LinkedHashMap<String,String[]>();
+        add(m,"Party Chat Output","组队聊天输出","隊伍聊天輸出");
+        add(m,"Tag Output Filters","标签输出范围","標籤輸出範圍");
+        add(m,"Show teammates","显示队友","顯示隊友");
+        add(m,"Flag interval","提醒间隔","提醒間隔");
+        add(m,"Alerts","提醒","提醒");
+        add(m,"Stops AdOverlay. Minecraft stays open.","只停用 AdOverlay，游戏保持运行。","只停用 AdOverlay，遊戲保持執行。");
         add(m,"Settings","设置","設定");
+        add(m,"Load out","卸载 Overlay","卸載 Overlay");
         add(m,"Anticheat","作弊检测","作弊偵測");
         add(m,"Utils","实用工具","實用工具");
         add(m,"Overlay","数据面板","資料面板");
         add(m,"Chat Overlay","聊天数据","聊天資料");
         add(m,"Session","本次游戏","本次遊戲");
         add(m,"Experimental","实验功能","實驗功能");
+        add(m,"Bed alerts","床位警报","床位警報");
+        add(m,"Also send to party chat","同时发送到队伍聊天","同時傳送至隊伍聊天");
+        add(m,"Bed under threat","敌人靠近床位","敵人靠近床位");
+        add(m,"Bed is safe","床位警报已解除","床位警報已解除");
+        add(m,"Black","黑队","黑隊");add(m,"Dark Blue","深蓝队","深藍隊");
+        add(m,"Dark Green","深绿队","深綠隊");add(m,"Dark Aqua","深青队","深青隊");
+        add(m,"Dark Red","深红队","深紅隊");add(m,"Dark Purple","深紫队","深紫隊");
+        add(m,"Gold","金队","金隊");add(m,"Dark Gray","深灰队","深灰隊");
+        add(m,"Blue","蓝队","藍隊");add(m,"Green","绿队","綠隊");add(m,"Aqua","青队","青隊");
+        add(m,"Red","红队","紅隊");add(m,"Pink","粉队","粉隊");add(m,"Yellow","黄队","黃隊");
+        add(m,"White","白队","白隊");
+        add(m,"Alert range","警报距离","警報距離");
+        add(m,"Alert cooldown","同一玩家的警报间隔","同一玩家的警報間隔");
         add(m,"Connections, appearance and language","连接、外观与语言","連線、外觀與語言");
         add(m,"Player checks and alert preferences","玩家检测与提醒偏好","玩家偵測與提醒偏好");
         add(m,"Everyday tools, made personal","按需设置常用工具","按需設定常用工具");
@@ -47,6 +67,10 @@ public final class AdninLanguage {
         add(m,"Interface font unavailable. Press Esc to close.","界面字体不可用，按 Esc 关闭。","介面字型無法使用，按 Esc 關閉。");
         add(m,"%s (fit to screen)","%s（适应窗口）","%s（符合視窗）");
         add(m,"UI Scale","界面缩放","介面縮放");
+        add(m,"Background Blur","背景模糊","背景模糊");
+        add(m,"Tab Scale","Tab 缩放","Tab 縮放");
+        add(m,"Tab Blur","Tab 背景模糊","Tab 背景模糊");
+        add(m,"Glass Transparency","玻璃透明度","玻璃透明度");
         add(m,"Language","语言","語言");
         add(m,"Reset","重置","重設");
         add(m,"%s%% (fit)","%s%%（适应窗口）","%s%%（符合視窗）");
@@ -82,7 +106,6 @@ public final class AdninLanguage {
         add(m,"Party Detector","组队检测","隊伍偵測");
         add(m,"Number Denicker","数字识别昵称","數字識別暱稱");
         add(m,"Skin Denicker","皮肤识别昵称","外觀識別暱稱");
-        add(m,"Bot Denicker","API 识别昵称","API 識別暱稱");
         add(m,"Auto GL","自动发送祝福","自動發送祝福");
         add(m,"Fast Buy","快速购买","快速購買");
         add(m,"Colored Hitboxes","彩色碰撞箱","彩色碰撞箱");
@@ -92,7 +115,6 @@ public final class AdninLanguage {
         add(m,"Bed DC Timer","床断线计时","床斷線計時");
         add(m,"Trade Indicator","换血提示","換血提示");
         add(m,"GL Message","祝福消息","祝福訊息");
-        add(m,"Nickname Lookup","昵称查询","暱稱查詢");
         add(m,"Sounds","声音","聲音");
         add(m,"Client Side Sounds","客户端音效","用戶端音效");
         add(m,"Bed Wars Shop Layout","起床战争商店布局","起床戰爭商店配置");
@@ -199,10 +221,6 @@ public final class AdninLanguage {
         add(m,"Knockback Stick","击退棒","擊退棒");
         add(m,"Arrows","箭矢","箭矢");
         add(m,"Diamond Armor","钻石护甲","鑽石盔甲");
-        add(m,"No results","无结果","無結果");
-        add(m,"Request failed. Will retry.","请求失败，将重试。","請求失敗，將重試。");
-        add(m,"(account verification unavailable; will retry)","（账号验证暂不可用，将重试）","（帳號驗證暫不可用，將重試）");
-        add(m,"Enter an API URL containing <> first.","请先填写包含 <> 的 API 地址。","請先填寫包含 <> 的 API 網址。");
         add(m,"The next eligible game entry will retry.","下次进入符合条件的对局时重试。","下次進入符合條件的對局時重試。");
         add(m,"No API key is configured. Add your Urchin API key in Settings.","未设置 API 密钥，请在设置中填写 Urchin API 密钥。","未設定 API 金鑰，請在設定中填寫 Urchin API 金鑰。");
         add(m,"The API key format is invalid. Check your Urchin API key in Settings.","密钥格式无效，请检查设置中的 Urchin API 密钥。","金鑰格式無效，請檢查設定中的 Urchin API 金鑰。");
@@ -234,6 +252,13 @@ public final class AdninLanguage {
         return values == null ? english : values["zh_TW".equals(current) ? 1 : 0];
     }
     public static String format(String english,Object... values) { return String.format(Locale.ROOT,text(english),values); }
+    static void addWebLabels(Properties properties) {
+        String current = language;
+        if ("en".equals(current)) return;
+        int index = "zh_TW".equals(current) ? 1 : 0;
+        for (Map.Entry<String, String[]> label : TEXT.entrySet())
+            properties.setProperty("view.label." + label.getKey(), label.getValue()[index]);
+    }
     /** Only fixed error templates are passed here, never service text. */
     public static String errorBody(String english) {
         String suffix = " The next eligible game entry will retry.";

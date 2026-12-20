@@ -140,7 +140,7 @@ public class AdninProbe extends Parent {
         self.assertIn('AdninCompatPump.start(ave2, this);',chat)
         self.assertIn('public static void adninStopClientPump() { AdninCompatPump.stop(); }',chat)
         self.assertIn('public static int adninTryStopClientPump()',chat)
-        self.assertIn('return AdninPacketLog.isQuiescent() ? 1 : 0;',chat)
+        self.assertIn('return AdninGameModules.isPacketObserverQuiescent() ? 1 : 0;',chat)
         self.assertIn('if (AdninCompatPump.isRunning()) AdninGuiNewChat.nativeClientTick();',chat)
         self.assertIn('public void a(int n) {\n        this.delegate.a(n);',chat)
         self.assertEqual(compat.BOOTSTRAP_OWNERS,('AdninGui4','AdninGuiNewChat'))
@@ -157,7 +157,11 @@ public class AdninProbe extends Parent {
         directory = self.work / 'stop-ack-src'
         directory.mkdir()
         snippets = {
-            'AdninGameModules.java': 'public final class AdninGameModules { public static boolean requested; public static boolean isHotkeyUnloadRequested() { return requested; } }',
+            'AdninGameModules.java': '''public final class AdninGameModules {
+                public static boolean requested;
+                public static boolean isHotkeyUnloadRequested() { return requested; }
+                public static boolean isPacketObserverQuiescent() { return AdninPacketLog.isQuiescent(); }
+            }''',
             'AdninCompatPump.java': 'public final class AdninCompatPump { public static int stops; public static void stop() { ++stops; } }',
             'AdninPacketLog.java': 'public final class AdninPacketLog { public static boolean ready; public static boolean isQuiescent() { return ready; } }',
             'AdninStopGateProbe.java': 'public final class AdninStopGateProbe {\n' + '\n'.join(methods) + '''

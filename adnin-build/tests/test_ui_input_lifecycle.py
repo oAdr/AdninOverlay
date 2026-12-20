@@ -32,9 +32,17 @@ FIXTURES = {
     }''',
     'org/lwjgl/input/Mouse.java': '''package org.lwjgl.input;
     public final class Mouse {
-        public static boolean down=true;
-        public static boolean isCreated() { return true; }
+        public static boolean down=true,created=true;
+        public static boolean isCreated() { return created; }
         public static boolean isButtonDown(int button) { return button==0&&down; }
+    }''',
+    'org/lwjgl/opengl/Display.java': '''package org.lwjgl.opengl;
+    public final class Display {
+        public static boolean created=true,active=true;
+        public static boolean isCreated() { return created; }
+        public static boolean isActive() { return active; }
+        public static int getWidth() { return 1600; }
+        public static int getHeight() { return 1120; }
     }''',
     'org/lwjgl/input/Keyboard.java': '''package org.lwjgl.input;
     public final class Keyboard {
@@ -88,7 +96,7 @@ def main():
         if args.java8:
             runtimes.append(args.java8)
         for java in runtimes:
-            print(common.run([java, '-Xverify:all', '-Djava.awt.headless=true',
+            print(common.run([java, '-Xverify:all', '-Djava.awt.headless=true', '-Dadnin.config.shared=false',
                               '-Dlog4j2.loggerContextFactory=org.apache.logging.log4j.simple.SimpleLoggerContextFactory',
                               '-cp', str(output) + os.pathsep + runtime,
                               'AdninUiInputLifecycleTest'], 'UI input lifecycle test', timeout=60))

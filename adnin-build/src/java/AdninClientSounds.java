@@ -44,7 +44,7 @@ public final class AdninClientSounds {
 
     /** Call on the client thread, including when the menu is open or a world ends. */
     public static synchronized void tick(Minecraft mc, boolean soundsEnabled, boolean observePackets) {
-        if ((!soundsEnabled && !observePackets) || mc == null || mc.theWorld == null || mc.thePlayer == null
+        if ((!soundsEnabled && !observePackets && !AdninGui4.bedAlert) || mc == null || mc.theWorld == null || mc.thePlayer == null
                 || mc.playerController == null || mc.getNetHandler() == null || mc.isSingleplayer()) {
             shutdown();
             return;
@@ -455,6 +455,10 @@ public final class AdninClientSounds {
             }
         }
         @Override public void channelRead(ChannelHandlerContext context, Object packet) throws Exception {
+            if (session.owned()) {
+                try { AdninBedAlertHost.observe(session.world,session.manager,packet); }
+                catch (RuntimeException | LinkageError unavailable) { /* Always forward the original packet. */ }
+            }
             if (session.live() && session.observe && session.packets.isPacket(packet)) session.packets.received();
             SoundData sound=session.live() && session.sounds ? session.packets.sound(packet) : null;
             if (sound != null) {

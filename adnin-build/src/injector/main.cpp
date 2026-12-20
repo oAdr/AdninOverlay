@@ -13,6 +13,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "adnin-runtimes.h"
 #include "payload.h"
@@ -326,7 +327,7 @@ std::uint64_t runtime_value(HANDLE process, std::uintptr_t base, const adnin::Ru
   }
 }
 void wait_for_runtime(HANDLE process, std::uintptr_t base, const adnin::RuntimeProfile& profile,
-                      DWORD timeout_ms, adnin::ResultReport& report) {
+                      DWORD timeout_ms, adnin::ResultReport& report, bool already_loaded = false) {
   if (!adnin::valid_runtime_profile(profile)) throw Failure(8, "Invalid runtime verification profile");
   const auto dos = remote_value<IMAGE_DOS_HEADER>(process, base);
   if (dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew < 0 ||
@@ -377,6 +378,8 @@ void wait_for_runtime(HANDLE process, std::uintptr_t base, const adnin::RuntimeP
     Sleep(50);
   } while (GetTickCount64() < deadline);
   std::cerr << "Initialization status: classes=" << classes << " pump=" << pump << " hooks=" << hooks << '\n';
+  if (already_loaded && classes && !hooks)
+    throw Failure(8, "AdOverlay is still resident but inactive in this Minecraft session. After Load out, restart Minecraft before loading AdOverlay again");
   throw Failure(8, "DLL loaded but Minecraft/GUI initialization failed. Restart the game before retrying; /config is not ready");
 }
 LPTHREAD_START_ROUTINE remote_loader(DWORD pid) {
@@ -462,9 +465,9 @@ int execute(const Options& options, adnin::ResultReport& report) {
   if (already_loaded) {
     report.events.emplace_back("Matching DLL already loaded; no second load attempted");
     std::cout << "DLL is already loaded in this process.\n";
-    wait_for_runtime(process.get(), *loaded, profile, options.timeout_ms, report);
     report.events.emplace_back(adnin::start_crash_monitor(process.get(), target.client, profile)
-        ? "Background crash diagnostics requested" : "Background crash diagnostics unavailable; injection remains ready");
+        ? "Background crash diagnostics requested" : "Background crash diagnostics unavailable");
+    wait_for_runtime(process.get(), *loaded, profile, options.timeout_ms, report, true);
     return 0;
   }
   const auto dll_text = dll.wstring();
@@ -498,9 +501,9 @@ int execute(const Options& options, adnin::ResultReport& report) {
   if (!loaded)
     throw Failure(7, "LoadLibraryW completed but DLL is absent from target modules");
   report.events.emplace_back("DLL presence in the target module list verified");
-  wait_for_runtime(process.get(), *loaded, profile, options.timeout_ms, report);
   report.events.emplace_back(adnin::start_crash_monitor(process.get(), target.client, profile)
-      ? "Background crash diagnostics requested" : "Background crash diagnostics unavailable; injection remains ready");
+      ? "Background crash diagnostics requested" : "Background crash diagnostics unavailable");
+  wait_for_runtime(process.get(), *loaded, profile, options.timeout_ms, report);
   return 0;
 }
 }  // namespace

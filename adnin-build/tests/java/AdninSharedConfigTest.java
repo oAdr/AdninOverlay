@@ -56,8 +56,7 @@ public final class AdninSharedConfigTest {
             // A changed DLL hash starts without native credentials in its new directory.
             check(AdninSharedConfig.load(common, lunar), "Missing common profile requires one migration");
             eq("test-key", AdninGui4.api_urchin, "Urchin migrated");
-            eq(endpoint, AdninGui4.botDenickerUrl, "URL placeholder preserved");
-            check(AdninGui4.botDenicker && AdninGui4.clientSideSounds, "Legacy toggles migrated");
+            check(AdninGui4.clientSideSounds, "Legacy sounds toggle migrated");
             eq("test-api-key", AdninGui4.api_hypixel, "Native credential preserved during migration");
             check(AdninGui4.partyQueueDetector, "Native option preserved during migration");
             check(AdninGui4.autoGL, "Legacy native JSON alias migrated");
@@ -74,6 +73,10 @@ public final class AdninSharedConfigTest {
             AdninGui4.quickbuyTurbo[0] = true;
             AdninGui4.sessionStatsScale = 125;
             Properties saved = AdninSharedConfig.capture();
+            check(!saved.containsKey("botDenicker") && !saved.containsKey("botDenickerUrl")
+                && !saved.containsValue(endpoint), "Retired settings are ignored and never persisted by v25");
+            saved.setProperty("ui.configPage", "3");
+            saved.setProperty("ui.configScroll.3", "-40");
             check(AdninSharedConfig.write(common, saved), "Unified atomic save");
             Properties read = AdninSharedConfig.read(common);
             check(saved.equals(read), "On-disk round trip retains URLs, arrays and all namespaces");
@@ -100,8 +103,10 @@ public final class AdninSharedConfigTest {
             AdninGui4.api_urchin = "fixture-key";
             AdninSharedConfig.load(common, lunar);
             for (String name : credentials()) eq("", AdninGui4.class.getField(name).get(null), "Missing keys default blank");
-            check(AdninGui4.partyQueueDetector && !AdninGui4.botDenicker, "Partial profile applies safe defaults");
+            check(AdninGui4.partyQueueDetector, "Partial profile applies supported settings");
             eq("en", AdninLanguage.getLanguage(), "Absent shared language uses default");
+            eq("1", AdninSharedConfig.capture().getProperty("ui.configPage"), "Absent Config page uses default");
+            eq("0", AdninSharedConfig.capture().getProperty("ui.configScroll.3"), "Absent Config scroll starts at the top");
             Files.write(common, "api_urchin=\\uBADZ\n".getBytes(StandardCharsets.US_ASCII));
             AdninGui4.api_hypixel = "fixture-key";
             check(!AdninSharedConfig.load(common, lunar), "Invalid existing profile never migrates");
@@ -117,22 +122,27 @@ public final class AdninSharedConfigTest {
             invalid.setProperty("sessionStatsBgOpacity", "220");
             invalid.setProperty("hitboxThickness", "8");
             invalid.setProperty("overlayOpacity", "-100");
+            invalid.setProperty("overlayTabScale", "9999");
+            invalid.setProperty("overlayTabBlur", "-100");
             invalid.setProperty("overlayResourceLocation", "other");
             invalid.setProperty("overlayGamemodeEdit", "other");
             invalid.setProperty("overlayThemeColor", "invalid");
             invalid.setProperty("quickbuyKeys", "1,wrong");
             invalid.setProperty("quickbuyBinds", "wool:999:999:1");
             invalid.setProperty("botDenicker", "not-bool");
+            invalid.setProperty("ui.glassBlurPercent", "300");
             AdninSharedConfig.apply(invalid, true);
             eq(140, AdninGui4.uiScalePercent, "Scale clamped");
+            eq("100", AdninSharedConfig.capture().getProperty("ui.glassBlurPercent"), "Blur preference clamps and round-trips");
             eq(150, AdninGui4.sessionStatsScale, "Session scale clamped to menu range");
             eq(220, AdninGui4.sessionStatsBgOpacity, "Valid existing opacity preserved");
             eq(8, AdninGui4.hitboxThickness, "Valid existing thickness preserved");
             eq(0, AdninGui4.overlayOpacity, "Opacity clamped");
+            eq("135", AdninSharedConfig.capture().getProperty("overlayTabScale"), "Tab scale clamps and round-trips");
+            eq("0", AdninSharedConfig.capture().getProperty("overlayTabBlur"), "Independent Tab blur clamps and round-trips");
             eq("tab", AdninGui4.overlayResourceLocation, "Location validated");
             eq("bedwars", AdninGui4.overlayGamemodeEdit, "Mode validated");
             eq(defaults.getProperty("overlayThemeColor"), AdninGui4.overlayThemeColor, "Invalid color defaults");
-            check(!AdninGui4.botDenicker, "Invalid boolean cannot enable feature");
             eq(255, AdninGui4.quickbuyKeys[0], "Binding key clamped");
             eq(8, AdninGui4.quickbuySlots[0], "Binding slot clamped");
             Properties text = new Properties();
@@ -156,7 +166,7 @@ public final class AdninSharedConfigTest {
         }
         System.out.println("AdninSharedConfigTest: " + checks + " checks passed; shared migration, credential authority, full client options, columns, validation and atomic persistence; owned files only");
     }
-    private static String[] credentials() { return new String[]{"api_hypixel", "api_seraph", "api_aurora", "api_urchin", "botDenickerUrl"}; }
+    private static String[] credentials() { return new String[]{"api_hypixel", "api_seraph", "api_aurora", "api_urchin"}; }
     private static void eq(Object a, Object b, String why) { check(a.equals(b), why); }
     private static void check(boolean value, String why) { checks++; if (!value) throw new AssertionError(why); }
 }

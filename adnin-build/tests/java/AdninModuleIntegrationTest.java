@@ -44,7 +44,7 @@ public final class AdninModuleIntegrationTest {
         intervalButtons = method("drawAnticheatIntervalButtons", ints(7));
         Map<String, Object> originalLegacy = snapshot(gui, LEGACY);
         Map<String, Object> originalSettings = snapshot(anticheat, SETTINGS);
-        Map<String, Object> originalUtils = snapshot(gui, "clientSideSounds", "botDenicker");
+        Map<String, Object> originalUtils = snapshot(gui, "clientSideSounds");
         try {
             checkOfflineState();
             check(!bool(anticheat, "enabled"), "new AntiCheat defaults disabled");
@@ -230,12 +230,11 @@ public final class AdninModuleIntegrationTest {
 
     private static void testScrollAndSounds() throws Exception {
         field(gui, "winH").setInt(screen, 285);
-        eq(56, constant("HEADER_H"), "modern window reserves the real title header height");
-        eq(16, constant("FOOTER_H"), "modern window reserves its footer height");
-        eq(16, constant("PANEL_INSET"), "modern panels use the shared inset");
+        eq(26, constant("HEADER_H"), "modern window reserves the real title header height");
+        eq(0, constant("FOOTER_H"), "modern window reserves its footer height");
+        eq(10, constant("PANEL_INSET"), "modern panels use the shared inset");
         int viewport = 285 - constant("HEADER_H") - constant("FOOTER_H") - constant("PANEL_INSET") * 2;
-        eq(constant("AC_CONTENT_H"), getHeight.invoke(screen, 1), "AC panel advertises complete new content height");
-        eq(390, getHeight.invoke(screen, 1), "removed alert row and watermark no longer reserve scroll height");
+        eq(((AdninGui4)screen).proPage(1).height, getHeight.invoke(screen, 1), "Pro AC reports the complete card layout");
         eq(362, constant("AC_IGNORED_INPUT_Y"), "ignored players input moves up with compacted panel");
         eq(300, constant("AC_INTERVAL_Y"), "interval actions move up after removing enemy option");
         check((Integer) getHeight.invoke(screen, 1) > constant("AC_IGNORED_INPUT_Y") + 20,
@@ -252,7 +251,8 @@ public final class AdninModuleIntegrationTest {
             eq(-18, getScroll.invoke(screen, panel), "panel " + panel + " preserves ordinary scroll step");
         }
         setScroll.invoke(screen, 1, -1000000);
-        int acScroll = (Integer) getScroll.invoke(screen, 1);
+        // Legacy helper ABI still tested independently; actual Pro clicks are covered by AdninUiInteractionTest.
+        int acScroll = Math.min(0, viewport - 5 - constant("AC_CONTENT_H"));
         int top = 35, base = top + 5, bottom = top + viewport;
         set(anticheat, "enabled", true);
         set(anticheat, "intervalSeconds", 20);
@@ -272,18 +272,18 @@ public final class AdninModuleIntegrationTest {
 
         set(gui, "clientSideSounds", false);
         Map<String, Object> acBefore = snapshot(anticheat, SETTINGS);
-        Map<String, Object> utilsBefore = snapshot(gui, "clientSideSounds", "botDenicker");
+        Map<String, Object> utilsBefore = snapshot(gui, "clientSideSounds");
         int soundY = constant("UTILS_SOUND_TOGGLE_Y");
         check(!click(utilsClicks, base, top, bottom, X + 15, base + soundY + 11), "unscrolled hidden sounds toggle ignored");
         setScroll.invoke(screen, 2, -1000000);
-        int utilsScroll = (Integer) getScroll.invoke(screen, 2);
+        int utilsScroll = Math.min(0, viewport - 5 - soundY - 30);
         check(base + utilsScroll + soundY >= top && base + utilsScroll + soundY + 22 < bottom,
             "whole sounds toggle reachable inside viewport at bottom scroll");
         check(click(utilsClicks, base + utilsScroll, top, bottom, X + 15, base + utilsScroll + soundY + 11),
             "scrolled sounds toggle consumes click");
         check(bool(gui, "clientSideSounds"), "scrolled sounds toggle enables sounds");
         utilsBefore.put("clientSideSounds", true);
-        unchanged(utilsBefore, gui, "sounds toggle leaves Bot Denicker unchanged");
+        unchanged(utilsBefore, gui, "sounds toggle preserves all other Utils settings");
         unchanged(acBefore, anticheat, "sounds toggle leaves every AC setting unchanged");
         check(click(utilsClicks, base + utilsScroll, top, bottom, X + 15, base + utilsScroll + soundY + 11),
             "second sounds click consumed");
@@ -292,11 +292,6 @@ public final class AdninModuleIntegrationTest {
         check(!click(utilsClicks, partial, top, bottom, X + 15, top - 1), "hidden part of partially clipped sounds chip ignored");
         check(click(utilsClicks, partial, top, bottom, X + 15, top + 3), "visible part of partially clipped sounds chip works");
         set(gui, "clientSideSounds", false);
-        set(gui, "botDenicker", false);
-        int botY = constant("UTILS_BOT_TOGGLE_Y");
-        check(click(utilsClicks, base + utilsScroll, top, bottom, X + 15, base + utilsScroll + botY + 11),
-            "neighboring Bot Denicker remains reachable after panel expansion");
-        check(bool(gui, "botDenicker") && !bool(gui, "clientSideSounds"), "Bot Denicker and sounds stay independent");
         field(gui, "winH").setInt(screen, 1000);
         for (int panel : new int[]{1, 2}) {
             setScroll.invoke(screen, panel, -1000000);

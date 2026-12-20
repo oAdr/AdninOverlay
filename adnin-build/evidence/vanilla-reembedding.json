@@ -1,16 +1,16 @@
 {
   "kind": "Adnin hybrid: reconstructed native DLL plus rebuilt and renamed Java",
   "inputSha256": "4b66c2f91c91d7c5798488b487c5b1110d4ae74364a1ad2cd3cbae72d1e49d1d",
-  "outputSha256": "bbb540dce697692de4a0d348794be7cb5803bd53eacb6b4f9a2aebfbc9936f1c",
-  "bytes": 2622464,
+  "outputSha256": "0f9d572fd02647a84608b75c4cd5eb972dd0bab233f627c099b7ac025baa82fc",
+  "bytes": 2912256,
   "gameRuntimeTested": false,
   "stubClassesEmbedded": false,
   "section": {
     "name": ".adnin",
     "rva": 1638400,
     "offset": 1608704,
-    "virtualSize": 1013653,
-    "rawSize": 1013760,
+    "virtualSize": 1303461,
+    "rawSize": 1303552,
     "characteristics": 1073741888
   },
   "classes": [
@@ -22,8 +22,8 @@
       "originalSize": 489,
       "offset": 1608704,
       "rva": 1638400,
-      "size": 602,
-      "sha256": "0a6f89a23fc3f19c9ba924017ed68ffe7a7a9fe6e000ce6c0408e450758acdc5",
+      "size": 6693,
+      "sha256": "9e49c4944a95bd32965ebc371176cfac736bae0ffa46ce16692e4ab0ff37e803",
       "leaRva": 73099,
       "lengthRva": 73109
     },
@@ -33,10 +33,10 @@
       "mode": "relocated",
       "originalOffset": 1251664,
       "originalSize": 1576,
-      "offset": 1609312,
-      "rva": 1639008,
-      "size": 464115,
-      "sha256": "7f561e8e118ba4874b6fb25f9bac6e2340a767c241d980f5fffdc44e42bf8df9",
+      "offset": 1615408,
+      "rva": 1645104,
+      "size": 594181,
+      "sha256": "c8812aaab31051002e68cd47567d6b9614ef71fb8096fc8f264a3e58a128508e",
       "leaRva": 71321,
       "lengthRva": 71331
     },
@@ -46,10 +46,10 @@
       "mode": "relocated",
       "originalOffset": 1253248,
       "originalSize": 50012,
-      "offset": 2073440,
-      "rva": 2103136,
-      "size": 526983,
-      "sha256": "a5ff9455d4dc3fe69f821c2393ae9b326e91085c24c13527223654ffb7f7b464",
+      "offset": 2209600,
+      "rva": 2239296,
+      "size": 680415,
+      "sha256": "c0da97cbc8854135f14c5d990e532c2ab7d2ee988b67ad104bfc91e13d7546dd",
       "leaRva": 85928,
       "lengthRva": 85920
     },
@@ -59,10 +59,10 @@
       "mode": "relocated",
       "originalOffset": 1327360,
       "originalSize": 352,
-      "offset": 2600432,
-      "rva": 2630128,
-      "size": 442,
-      "sha256": "244d584644cf73e8692cff5daa07617bf3ba979446b426f74f39b7274299433b",
+      "offset": 2890016,
+      "rva": 2919712,
+      "size": 528,
+      "sha256": "c7e4f6a7ce3d0116d52b3e9c472bca4dac8d1f5a83e9f7d2a82da8f7a80d9665",
       "leaRva": 303466,
       "lengthRva": 303491
     },
@@ -72,10 +72,10 @@
       "mode": "relocated",
       "originalOffset": 1327712,
       "originalSize": 1088,
-      "offset": 2600880,
-      "rva": 2630576,
-      "size": 1123,
-      "sha256": "54dcc7c1b03c671cad1d6ffdd94dfacfe4c1a27ab096289db573f9a50305af10",
+      "offset": 2890544,
+      "rva": 2920240,
+      "size": 1193,
+      "sha256": "b6f3fb1234302db6698d0cbba67531ecd38363dabf71b334f7effef5feaf91be",
       "leaRva": 303716,
       "lengthRva": 303726
     },
@@ -85,8 +85,8 @@
       "mode": "relocated",
       "originalOffset": 1345808,
       "originalSize": 433,
-      "offset": 2602016,
-      "rva": 2631712,
+      "offset": 2891744,
+      "rva": 2921440,
       "size": 2201,
       "sha256": "86294d46d104eb92e8adf5aeb960ed2af19c523bff064969e04d2e1c4178a839",
       "leaRva": 809282,
@@ -98,8 +98,8 @@
       "mode": "relocated",
       "originalOffset": 1346256,
       "originalSize": 1454,
-      "offset": 2604224,
-      "rva": 2633920,
+      "offset": 2893952,
+      "rva": 2923648,
       "size": 1978,
       "sha256": "5957ab8d8e996fd8c33aef1736f3cd0b7f09c302f8222df743f37736e022f642",
       "leaRva": 809769,
@@ -111,10 +111,10 @@
       "mode": "relocated",
       "originalOffset": 1347712,
       "originalSize": 1093,
-      "offset": 2606208,
-      "rva": 2635904,
-      "size": 1100,
-      "sha256": "bb817dc3cbe4d9010dcbec1f6c6891efd93299c537122e7557d2dca2fb1ea587",
+      "offset": 2895936,
+      "rva": 2925632,
+      "size": 1170,
+      "sha256": "bf9cb869864e7df10bc485993b31bca3ba8e021740bd9fedbdd2a672927b6c63",
       "leaRva": 809524,
       "lengthRva": 809534
     },
@@ -124,8 +124,8 @@
       "mode": "relocated",
       "originalOffset": 1352000,
       "originalSize": 10961,
-      "offset": 2607312,
-      "rva": 2637008,
+      "offset": 2897120,
+      "rva": 2926816,
       "size": 15045,
       "sha256": "293a8c01ae79825cc2d24b743223641df06564493926d38a6428a473e03743f4",
       "leaRva": 859729,
@@ -151,7 +151,7 @@
       "offset": 70041,
       "rva": 73113,
       "before": "e9010000",
-      "after": "5a020000",
+      "after": "251a0000",
       "reason": "AdninTabOverlayNative DefineClass size"
     },
     {
@@ -165,14 +165,14 @@
       "offset": 68252,
       "rva": 71324,
       "before": "b01a1200",
-      "after": "c0eb1700",
+      "after": "90031800",
       "reason": "AdninGuiNewChat DefineClass pointer"
     },
     {
       "offset": 68263,
       "rva": 71335,
       "before": "28060000",
-      "after": "f3140700",
+      "after": "05110900",
       "reason": "AdninGuiNewChat DefineClass size"
     },
     {
@@ -186,14 +186,14 @@
       "offset": 82859,
       "rva": 85931,
       "before": "d1e71100",
-      "after": "b1c71e00",
+      "after": "91db2000",
       "reason": "AdninGui4 DefineClass pointer"
     },
     {
       "offset": 82852,
       "rva": 85924,
       "before": "5cc30000",
-      "after": "870a0800",
+      "after": "df610a00",
       "reason": "AdninGui4 DefineClass size"
     },
     {
@@ -207,14 +207,14 @@
       "offset": 300397,
       "rva": 303469,
       "before": "8fb70f00",
-      "after": "7f802300",
+      "after": "afeb2700",
       "reason": "AdninRenderGlobal DefineClass pointer"
     },
     {
       "offset": 300423,
       "rva": 303495,
       "before": "60010000",
-      "after": "ba010000",
+      "after": "10020000",
       "reason": "AdninRenderGlobal DefineClass size"
     },
     {
@@ -228,14 +228,14 @@
       "offset": 300647,
       "rva": 303719,
       "before": "f5b70f00",
-      "after": "45812300",
+      "after": "c5ec2700",
       "reason": "AdninHitboxInstaller DefineClass pointer"
     },
     {
       "offset": 300658,
       "rva": 303730,
       "before": "40040000",
-      "after": "63040000",
+      "after": "a9040000",
       "reason": "AdninHitboxInstaller DefineClass size"
     },
     {
@@ -249,7 +249,7 @@
       "offset": 806213,
       "rva": 809285,
       "before": "c7470800",
-      "after": "d7ce1b00",
+      "after": "973a2000",
       "reason": "AdninIngameGui DefineClass pointer"
     },
     {
@@ -270,7 +270,7 @@
       "offset": 806700,
       "rva": 809772,
       "before": "a0470800",
-      "after": "90d51b00",
+      "after": "50412000",
       "reason": "AdninSessionHud DefineClass pointer"
     },
     {
@@ -291,14 +291,14 @@
       "offset": 806455,
       "rva": 809527,
       "before": "454e0800",
-      "after": "45de1b00",
+      "after": "054a2000",
       "reason": "AdninSessionHudInstaller DefineClass pointer"
     },
     {
       "offset": 806466,
       "rva": 809538,
       "before": "45040000",
-      "after": "4c040000",
+      "after": "92040000",
       "reason": "AdninSessionHudInstaller DefineClass size"
     },
     {
@@ -312,7 +312,7 @@
       "offset": 856660,
       "rva": 859732,
       "before": "e89a0700",
-      "after": "781e1b00",
+      "after": "888a1f00",
       "reason": "AdninPacketLog DefineClass pointer"
     },
     {
@@ -774,7 +774,7 @@
       "offset": 776,
       "rva": 776,
       "before": "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "after": "2e61646e696e000095770f000000190000780f00008c180000000000000000000000000040000040",
+      "after": "2e61646e696e0000a5e313000000190000e41300008c180000000000000000000000000040000040",
       "reason": "read-only Adnin class section"
     },
     {
@@ -788,21 +788,21 @@
       "offset": 352,
       "rva": 352,
       "before": "00001900",
-      "after": "00802800",
+      "after": "00f02c00",
       "reason": "SizeOfImage"
     },
     {
       "offset": 304,
       "rva": 304,
       "before": "00a20500",
-      "after": "001a1500",
+      "after": "00861900",
       "reason": "SizeOfInitializedData"
     },
     {
       "offset": 360,
       "rva": 360,
       "before": "00000000",
-      "after": "359a2800",
+      "after": "28842c00",
       "reason": "PE checksum"
     }
   ],

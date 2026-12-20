@@ -107,7 +107,8 @@ def main():
     for name in ('AdninMessages', 'AdninLanguage'):
         if not (classes / (name + '.class')).is_file():
             raise ValueError('Missing production class: ' + name)
-    runtime = str(classes) + os.pathsep + common.default_classpath(ROOT)
+    dependencies = (classes / 'runtime-classpath.txt').read_text(encoding='utf-8').strip()
+    runtime = os.pathsep.join([str(classes), dependencies])
     with tempfile.TemporaryDirectory(prefix='adnin-message-render-') as directory:
         work = Path(directory)
         sources = []
