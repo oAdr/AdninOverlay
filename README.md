@@ -48,7 +48,7 @@ For multiple game instances, specify the target process:
 
 Replace `1234` with the game process ID and use `lunar`, `badlion`, `vanilla`, or `forge` as appropriate. Command-line runs default to a dry run unless `--inject` is supplied.
 
-Keep `%LOCALAPPDATA%/Adnin/config.properties` and API keys private. Once the shared file exists, it takes precedence over legacy client settings; running clients do not live-reload external edits. Restart Minecraft before loading a different Adnin version. Compatibility is limited to the targeted runtimes; see the [v26 verification notes](adnin-build/verification.md) for testing coverage and remaining limitations.
+Keep `%LOCALAPPDATA%/Adnin/config.properties` and API keys private. Once the shared file exists, it takes precedence over legacy client settings; running clients do not live-reload external edits. Restart Minecraft before loading a different Adnin version. Compatibility is limited to the targeted runtimes; see the [v26 release notes](https://github.com/oAdr/AdninOverlay/releases/tag/v26) for release details and the [historical v24 verification notes](adnin-build/verification.md) for earlier testing coverage and limitations.
 
 ## Build from Source
 
